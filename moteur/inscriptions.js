@@ -19,10 +19,13 @@ AC.inscrire = function (G, o, opts) {
   const n = String(o.n || '?').trim().slice(0, 16) || '?';
   const av = String(o.av || '').slice(0, 4);
   const P = G.pl[o.pid];
+  // identifiant abandonné par une reprise : l'ancien appareil, encore ouvert, ne doit pas recréer une ligne
+  if (!P && G.moved && G.moved[o.pid]) return aucun;
   if (!P) {
     // reprise sur un autre appareil (cochée « Je reprends ma partie ») : même joueur, pas compté deux fois
     const old = o.re ? Object.keys(G.pl).find(p => p !== o.pid && G.pl[p].n.toLowerCase() === n.toLowerCase()) : null;
     if (old) {
+      G.moved = G.moved || {}; G.moved[old] = o.pid;
       G.pl[o.pid] = G.pl[old]; delete G.pl[old];
       if (G.T && G.T.res && G.T.res[old]) { G.T.res[o.pid] = G.T.res[old]; delete G.T.res[old]; }
       const c = G.cur;
