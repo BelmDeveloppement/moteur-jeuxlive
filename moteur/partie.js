@@ -10,7 +10,7 @@ AC.creerSeance = function (o) {
   return {
     gen: t, reports: [], v: sec, kseq: sec, rescue: !!o.test, test: !!o.test,
     sid: (o.sidBase || '') + (fixed ? '' : o.rid(6)),
-    relay: o.rl || o.relayDefaut, pl: {}, cur: null, played: {}, qdone: {}, auto: 'direct',
+    relay: o.rl || o.relayDefaut, pl: {}, moved: {}, cur: null, played: {}, qdone: {}, auto: 'direct',
     pend: null, slideSeen: 0, lastSlide: null, ended: false, autoRev: false, t0: t
   };
 };
@@ -18,6 +18,6 @@ AC.creerSeance = function (o) {
 // « Nouvelle partie » : remet à zéro joueurs, points et Questions jouées, et change la génération.
 // Les signalements sont conservés. Modifie G et le renvoie.
 AC.remettreAZero = function (G, now) {
-  G.T = null; G.pl = {}; G.cur = null; G.played = {}; G.qdone = {}; G.ended = false; G.pend = null; G.lastSlide = null; G.gen = now;
+  G.T = null; G.pl = {}; G.moved = {}; G.cur = null; G.played = {}; G.qdone = {}; G.ended = false; G.pend = null; G.lastSlide = null; G.gen = now;
   return G;
 };
