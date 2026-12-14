@@ -1,7 +1,8 @@
 {
   "name": "moteur-jeuxlive",
   "private": true,
-  "description": "Briques communes des jeux en direct (© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.)",
+  "description": "Briques communes des jeux en direct. © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.",
   "scripts": { "test": "node --test tests/*.test.js" },
-  "license": "UNLICENSED"
+  "license": "SEE LICENSE IN LICENSE",
+  "copyright": "© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés."
 }
