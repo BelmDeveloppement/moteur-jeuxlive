@@ -142,3 +142,14 @@ AC.Assembler = function (cb) {
 
 /* ---------------- Habillage : salle réseau / supervision ---------------- */
 AC.DEFAULT_RELAY = 'https://ntfy.sh';
+
+/* Resynchronisation (règle 10) : relit depuis le début le sujet des diapos.
+   Sur WebSocket : réabonnement depuis 0 ; sinon : réouverture de la liaison. Déclenchée par « Resynchroniser ». */
+AC.Relay.prototype.resync = function () {
+  this._seen.clear();
+  const s = this._subs[this.tS];
+  if (s) s.last = 0;
+  if (this._wsUp && this._ws) return this._wsSend({a: 'sub', t: this.tS, since: 0}) ? 'reabonner' : 'rouvrir';
+  this._fails = 0; this._wsOpen();
+  return 'rouvrir';
+};
