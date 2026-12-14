@@ -77,3 +77,18 @@ test('validation : définitive, aucune modification ensuite', () => {
   assert.strictEqual(e.valide, true);
   assert.strictEqual(T.valider(e), e);
 });
+
+test('choix : même ordre pour le joueur et pour la tour, bonne réponse retrouvée', () => {
+  const b = banqueFictive();
+  const t = T.tirer(b, 'S9');
+  const pour = T.choixEtudiant(t, 'S9|pidA');
+  const pourTour = T.choixEtudiant(t, 'S9|pidA');
+  assert.deepStrictEqual(pour, pourTour);
+  const parNum = {}; t.forEach(q => parNum[q.num] = q);
+  for (const c of pour) {
+    const q = parNum[c.num];
+    const pos = T.positionBonne(c, q.bonne_lettre);
+    assert.strictEqual(c.propositions[c.perm[pos]], q.propositions['ABCD'.indexOf(q.bonne_lettre)]);
+  }
+  assert.notDeepStrictEqual(T.choixEtudiant(t, 'S9|pidB').map(c => c.num), pour.map(c => c.num));
+});

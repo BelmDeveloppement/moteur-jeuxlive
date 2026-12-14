@@ -35,42 +35,50 @@
     for (const k of Object.keys(brut)) out[k] = Math.min(brut[k].n, effectifs[k]);
     return out;
   }
-  // Tirage : répartition par thème (±1 de la proportion), puis équilibre par niveau dans chaque thème.
   function tirer(banque, graine, total) {
     total = total || TOTAL;
     const rnd = prng('tirage|' + graine);
-    const parTheme = {};
-    for (const q of banque) (parTheme[q.theme] = parTheme[q.theme] || []).push(q);
-    const effectifs = {}; for (const t of Object.keys(parTheme)) effectifs[t] = parTheme[t].length;
-    const cibles = repartir(effectifs, total);
-    let choisies = [];
-    for (const t of Object.keys(parTheme)) {
-      const pool = parTheme[t], k = cibles[t] || 0;
-      const niveaux = {};
-      for (const q of pool) (niveaux[q.niveau] = niveaux[q.niveau] || []).push(q);
-      const parNiveau = {}; for (const n of Object.keys(niveaux)) parNiveau[n] = niveaux[n].length;
-      const cibleNiveau = repartir(parNiveau, k);
-      const pris = [];
-      for (const n of Object.keys(niveaux)) {
-        pris.push(...melanger(niveaux[n], rnd).slice(0, cibleNiveau[n] || 0));
+    // 1) difficulté : répartition globale par niveau ; 2) thèmes : répartition dans chaque niveau.
+    const parNiveau = {};
+    for (const q of banque) (parNiveau[q.niveau] = parNiveau[q.niveau] || []).push(q);
+    const effNiveau = {}; for (const n of Object.keys(parNiveau)) effNiveau[n] = parNiveau[n].length;
+    const cibleNiveau = repartir(effNiveau, total);
+    const choisies = [];
+    for (const n of Object.keys(parNiveau)) {
+      const pool = parNiveau[n];
+      const parTheme = {};
+      for (const q of pool) (parTheme[q.theme] = parTheme[q.theme] || []).push(q);
+      const effTheme = {}; for (const t of Object.keys(parTheme)) effTheme[t] = parTheme[t].length;
+      const cibleTheme = repartir(effTheme, cibleNiveau[n] || 0);
+      for (const t of Object.keys(parTheme)) {
+        choisies.push(...melanger(parTheme[t], rnd).slice(0, cibleTheme[t] || 0));
       }
-      // Complément si un niveau était trop petit
-      if (pris.length < k) {
-        const reste = melanger(pool.filter(q => !pris.includes(q)), rnd);
-        pris.push(...reste.slice(0, k - pris.length));
-      }
-      choisies.push(...pris);
     }
-    choisies = melanger(choisies, rnd);
-    return choisies.slice(0, total);
+    return melanger(choisies, rnd).slice(0, total);
   }
-  // Ordre propre à chaque étudiant : questions et réponses mélangées (la lettre attribuée reste traçable).
-  function ordreEtudiant(questions, graine) {
+  // Ordre propre à chaque étudiant : ordre des questions (celui du tirage) et ordre des réponses mélangés.
+  // Ne dépend que de la session, de l'étudiant et du tirage : le joueur et la tour obtiennent le même résultat, sans clé.
+  // Renvoie [{num, perm}] : perm[i] = position d'origine (0 à 3) de la proposition affichée en i.
+  function choixEtudiant(tirage, graine) {
     const rnd = prng('etudiant|' + graine);
-    return melanger(questions, rnd).map(q => {
-      const bonne = q.propositions['ABCD'.indexOf(q.bonne_lettre)];
-      const ordre = melanger(q.propositions.map((t, i) => i), rnd);
-      return { num: q.num, enonce: q.enonce, choix: ordre.map(i => q.propositions[i]), bonneIndex: ordre.indexOf('ABCD'.indexOf(q.bonne_lettre)), bonne };
+    const ordreQuestions = melanger(tirage.map(q => q.num), rnd);
+    const parNum = {}; tirage.forEach(q => parNum[q.num] = q);
+    return ordreQuestions.map(num => {
+      const q = parNum[num];
+      const n = q.propositions.length;
+      return { num, perm: melanger([...Array(n).keys()], rnd), propositions: q.propositions, enonce: q.enonce };
+    });
+  }
+  // Clé côté tour : position affichée de la bonne réponse pour un étudiant.
+  function positionBonne(choix, bonneLettre) {
+    const orig = 'ABCD'.indexOf(bonneLettre);
+    return choix.perm.indexOf(orig);
+  }
+  // Compatibilité : ordre avec la bonne réponse repérée (utilisé par les tests et la tour).
+  function ordreEtudiant(questions, graine) {
+    return choixEtudiant(questions, graine).map(c => {
+      const q = questions.find(x => x.num === c.num);
+      return { num: c.num, enonce: c.enonce, choix: c.perm.map(i => q.propositions[i]), bonneIndex: positionBonne(c, q.bonne_lettre), bonne: q.propositions['ABCD'.indexOf(q.bonne_lettre)] };
     });
   }
   // Barème (règle 33) : bonne +1, mauvaise −1/3, « Je ne sais pas » 0 ; note sur 20, plancher 0.
@@ -94,7 +102,7 @@
     if (etat.valide) return etat;
     return Object.assign({}, etat, { valide: true });
   }
-  const api = { TOTAL, SEUIL, prng, repartir, tirer, ordreEtudiant, noter, corriger, valider };
+  const api = { TOTAL, SEUIL, prng, repartir, tirer, choixEtudiant, positionBonne, ordreEtudiant, noter, corriger, valider };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AC = Object.assign(root.AC || {}, { TEST: api });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
