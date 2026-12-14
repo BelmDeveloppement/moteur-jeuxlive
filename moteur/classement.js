@@ -21,15 +21,18 @@
   }
   // Classement : tri par points décroissants, égalités à même rang (1, 2, 2, 4).
   // Barre : pourcentage par rapport au meilleur score ; le texte donne toujours le nombre de points.
-  function classement(joueurs) {
+  // total : nombre de questions du test (ex. 50 pour le jeu 26). Si fourni, la progression
+  // est la part de bonnes réponses sur ce total (pts ÷ total). Sinon, repli sur le meilleur joueur.
+  function classement(joueurs, total) {
     const liste = unJoueurParIdentifiant(joueurs)
       .map(j => ({ pid: j.pid, n: j.n, av: j.av || '', pts: Math.max(0, j.pts || 0) }))
       .sort((a, b) => b.pts - a.pts || a.n.localeCompare(b.n, 'fr'));
     const max = liste.length ? liste[0].pts : 0;
+    const base = total > 0 ? total : max;
     let rang = 0, dernier = null;
     return liste.map((j, i) => {
       if (j.pts !== dernier) { rang = i + 1; dernier = j.pts; }
-      const pct = max > 0 ? Math.round((j.pts / max) * 100) : 0;
+      const pct = base > 0 ? Math.min(100, Math.round((j.pts / base) * 100)) : 0;
       return Object.assign({}, j, { rang, pct, barre: barre(pct), texte: rang + '. ' + j.n + ' · ' + j.pts + ' pt' + (j.pts > 1 ? 's' : '') });
     });
   }

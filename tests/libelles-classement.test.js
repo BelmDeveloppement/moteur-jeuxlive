@@ -59,3 +59,11 @@ test('question à plusieurs réponses : un point par réponse exacte', () => {
   assert.strictEqual(C.pointsQuestionMultiple(['a', 'c', 'd'], ['a', 'c']), 2);
   assert.strictEqual(C.pointsQuestionMultiple(['b'], ['a', 'c']), 0);
 });
+
+test('progression : part de bonnes réponses sur le total du test (pas le meilleur joueur)', () => {
+  const c = C.classement([{ pid: 'a', n: 'Seul', pts: 1 }], 50);
+  assert.strictEqual(c[0].pct, 2);
+  assert.strictEqual(c[0].barre, '□□□□□□□□□□');
+  const d = C.classement([{ pid: 'a', n: 'A', pts: 25 }, { pid: 'b', n: 'B', pts: 50 }], 50);
+  assert.deepStrictEqual(d.map(j => j.pct), [100, 50]);
+});
