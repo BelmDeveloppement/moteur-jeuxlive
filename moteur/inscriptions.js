@@ -34,13 +34,17 @@ AC.inscrire = function (G, o, opts) {
         if (c.res && c.res[old]) { c.res[o.pid] = c.res[old]; delete c.res[old]; }
       }
       if (av) G.pl[o.pid].av = av;
+      Object.assign(G.pl[o.pid], AC.identite(o));
       return {ch: true, imm: true};
     }
     if (Object.keys(G.pl).length >= (opts.max || 40)) return aucun;
-    G.pl[o.pid] = {n: AC.uniqName(G, n, o.pid), av: av, pts: 0, tt: 0, ok: 0, streak: 0, res: {}, j: opts.now};
+    G.pl[o.pid] = Object.assign({n: AC.uniqName(G, n, o.pid), av: av, pts: 0, tt: 0, ok: 0, streak: 0, res: {}, j: opts.now}, AC.identite(o));
     return {ch: true, imm: true};
   }
+  const id = AC.identite(o);
+  const idChange = id.nom !== P.nom || id.prenom !== P.prenom;
+  if (idChange) Object.assign(P, id);
   if (P.n.replace(/ \d+$/, '') !== n) { P.n = AC.uniqName(G, n, o.pid); return {ch: true, imm: true}; }
   if (av && P.av !== av) { P.av = av; return {ch: true, imm: false}; }
-  return aucun;
+  return idChange ? {ch: true, imm: false} : aucun;
 };
