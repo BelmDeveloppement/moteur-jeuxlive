@@ -19,9 +19,9 @@ test('libellés : QR étiqueté secours téléphone, lien PC en premier (règle 
 });
 
 test('avatars : seuls les libres sont proposés', () => {
-  const libres = C.avatarsLibres(['Renard', 'Lynx']);
-  assert.ok(!libres.includes('Renard'));
-  assert.ok(!libres.includes('Lynx'));
+  const libres = C.avatarsLibres(['🦊', '🦉']);
+  assert.ok(!libres.includes('🦊'));
+  assert.ok(!libres.includes('🦉'));
   assert.strictEqual(libres.length, C.AVATARS.length - 2);
 });
 

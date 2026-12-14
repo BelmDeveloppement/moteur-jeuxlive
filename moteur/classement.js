@@ -2,7 +2,8 @@
    Avatars, classement et barres de progression (règle 26). Logique pure. */
 (function (root) {
   'use strict';
-  const AVATARS = ['Chouette', 'Renard', 'Loutre', 'Hérisson', 'Hibou', 'Dauphin', 'Lynx', 'Cerf'];
+  // Figurines communes à tous les jeux (liste du jeu 25). Affichées en emoji, toujours avec un ✓ pour le choix.
+  const AVATARS = ['🦊', '🐼', '🦉', '🐙', '🦁', '🐢', '🦄', '🐧', '🐝', '🦅', '🐬', '🦋'];
   // Avatars encore libres parmi ceux proposés au moment de la saisie du pseudo.
   function avatarsLibres(utilises) {
     const pris = new Set(utilises || []);
