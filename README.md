@@ -11,3 +11,9 @@ Statut : `transport/relais.js` est extrait à l'identique de lan-live et testé 
 
 © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.
 Voir le fichier LICENSE.
+
+## Exports de séance (règle 34)
+- `moteur/export.js` : zip et xlsx écrits sans dépendance, et export du test final (`JeuxLiveExport.exporterTestFinal`).
+- Chaque jeu doit définir `CONFIG_JEU` avant le chargement du moteur, par exemple `{ numero: '26', titre: 'Systèmes d’information', seuil: 10 }`. Le moteur ne contient aucun numéro ni titre de jeu.
+- Nom du zip : « numéro-date.zip » (ex. `26-2026-12-14.zip`) ; fichiers préfixés par le numéro du jeu.
+- Non fait : la note « au fil de l'eau » (règle 34) demande un journal des réponses par joueur, qui n'existe pas encore dans le moteur.
