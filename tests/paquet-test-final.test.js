@@ -39,3 +39,35 @@ test('correction incomplète : aucun fichier', () => {
   assert.match(r.erreur, /Correction incomplète/);
   assert.strictEqual(r.zip, undefined);
 });
+
+test('note « au fil de l’eau » : colonnes, feuille Cours, synthèse ; sans cours, rien ne change', () => {
+  const cours = { n: 4, lignes: pid => pid === 'p1'
+    ? [1, 2, 3, 4].map(n => ({ num: n, serie: 'S', reponse: 'A', bonne: n < 4 ? 'A' : 'B', ok: n < 4 ? 1 : 0, pts: n < 4 ? 100 : 0 }))
+    : [] };
+  const j = [{ pid: 'p1', n: 'Ada', nom: 'Lovelace', prenom: 'Ada', statut: 'terminé', rep: { 1: 0, 2: 1, 3: 2, 4: 3 } },
+             { pid: 'p2', n: 'Bob', nom: 'B', prenom: 'B', statut: 'en cours', rep: {} }];
+  const avec = X.paquetTestFinal({ ...base, joueurs: j, cours });
+  const sans = X.paquetTestFinal({ ...base, joueurs: j });
+  assert.ok(avec.zip && sans.zip);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-'));
+  fs.writeFileSync(path.join(dir, 'a.zip'), avec.zip); fs.writeFileSync(path.join(dir, 's.zip'), sans.zip);
+  const py = `import zipfile,sys,re
+def txt(z,n):
+    f=zipfile.ZipFile(z)
+    return {m:" ".join(re.findall(r"<t[^>]*>([^<]*)</t>|<v>([^<]*)</v>", f.read(m).decode()) and [a or b for a,b in re.findall(r"<t[^>]*>([^<]*)</t>|<v>([^<]*)</v>", f.read(m).decode())]) for m in f.namelist() if m.endswith("xlsx") or True}
+a=zipfile.ZipFile(sys.argv[1]); 
+import io
+def sheets(zname):
+    z=zipfile.ZipFile(sys.argv[1]); out={}
+    for n in z.namelist():
+        x=zipfile.ZipFile(io.BytesIO(z.read(n))); out[n]=" ".join(x.namelist())+" ".join(x.read(m).decode() for m in x.namelist() if m.startswith("xl/worksheets") or m=="xl/workbook.xml")
+    return out
+s=sheets(sys.argv[1])
+for n,v in s.items(): print(n, "Cours" in v, "Note cours" in v, "Questions de cours posées" in v)`;
+  const run = f => execFileSync('python3', ['-I', '-c', py, path.join(dir, f)]).toString();
+  const oa = run('a.zip'), os_ = run('s.zip');
+  assert.match(oa, /01_synthese\.xlsx False False True/);
+  assert.match(oa, /02_classement\.xlsx True True False/);
+  assert.match(oa, /03_detail_01_.*True True False/);
+  assert.doesNotMatch(os_, /True/);
+});

@@ -64,7 +64,13 @@
   }
 
   // ---- export d'une séance du test final (règle 34) ----
-  // cfg : { numero, titre, date (AAAA-MM-JJ), seuil }   d : { qs, joueurs, score(joueur) -> {note, b, m, s} }
+  // cfg : { numero, titre, date (AAAA-MM-JJ), seuil }   d : { qs, joueurs, score(joueur) -> {note, b, m, s}, cours? }
+  // d.cours (facultatif, note « au fil de l’eau », règle 34) : { n (Questions de cours posées), lignes(joueur) -> [{ num, serie, reponse, bonne, ok (0 ou 1), pts }] }
+  // Note cours /20 = 20 × (réponses justes ÷ Questions posées), une décimale ; une Question non répondue compte 0.
+  function coursDe(C, p) {
+    const l = C ? (C.lignes(p) || []) : [], j = l.reduce((a, x) => a + (x.ok ? 1 : 0), 0);
+    return { l, j, note: C && C.n ? Math.round(200 * j / C.n) / 10 : 0 };
+  }
   // Renvoie { nomZip, fichiers } : nomZip = « numéro-date.zip » ; chaque fichier porte le numéro du jeu en préfixe.
   function exporterTestFinal(cfg, d) {
     if (!cfg || !String(cfg.numero || '').trim()) throw new Error('Numéro de jeu manquant (AC.CONFIG.numero)');
@@ -76,6 +82,8 @@
     const notes = fin.map(x => x.r.note).sort((a, b) => a - b);
     const moy = notes.length ? notes.reduce((a, b) => a + b, 0) / notes.length : 0;
     const med = notes.length ? (notes.length % 2 ? notes[(notes.length - 1) / 2] : (notes[notes.length / 2 - 1] + notes[notes.length / 2]) / 2) : 0;
+    const C = d.cours || null, cn = d.joueurs.map(p => coursDe(C, p).note);
+    const moyC = C && cn.length ? Math.round(10 * cn.reduce((a, b) => a + b, 0) / cn.length) / 10 : 0;
     const synth = [['Indicateur', 'Valeur'],
       ['Jeu', num + ' · ' + cfg.titre],
       ['Test final', 'Tirage de ' + d.qs.length + ' questions'],
@@ -84,17 +92,18 @@
       ['Moyenne /20', Math.round(moy * 10) / 10],
       ['Médiane /20', Math.round(med * 10) / 10],
       ['Réussite (≥ ' + seuil + '/20)', fin.length ? '✓ ' + ok + ' réussi(s) / ✗ ' + (fin.length - ok) + ' non réussi(s) sur ' + fin.length : '—'],
-      ['Seuil de réussite', seuil + '/20'],
-      ['Date d’export', date],
-      [COPIE]];
+      ['Seuil de réussite', seuil + '/20']]
+      .concat(C ? [['Questions de cours posées', C.n], ['Moyenne cours /20', moyC]] : [])
+      .concat([['Date d’export', date], [COPIE]]);
     const triees = fin.slice().sort((a, b) => b.r.note - a.r.note);
-    const classement = [['Rang', 'Équipe', 'Nom', 'Prénom', 'Note /20', 'Résultat', 'Bonnes', 'Mauvaises', 'Sans réponse']];
-    triees.forEach((x, k) => classement.push([k + 1, x.p.equipe || '', x.p.eleve, x.p.prenom, Math.round(x.r.note * 10) / 10, x.r.note >= seuil ? '✓ Réussi' : '✗ Non réussi', x.r.b, x.r.m, x.r.s]));
-    enCours.forEach(p => classement.push(['—', p.equipe || '', p.eleve, p.prenom, '', '● en cours']));
+    const classement = [['Rang', 'Équipe', 'Nom', 'Prénom', 'Note /20', 'Résultat', 'Bonnes', 'Mauvaises', 'Sans réponse'].concat(C ? ['Note cours /20', 'Cours : justes'] : [])];
+    const cC = p => { if (!C) return []; const c = coursDe(C, p); return [c.note, c.j + ' / ' + C.n]; };
+    triees.forEach((x, k) => classement.push([k + 1, x.p.equipe || '', x.p.eleve, x.p.prenom, Math.round(x.r.note * 10) / 10, x.r.note >= seuil ? '✓ Réussi' : '✗ Non réussi', x.r.b, x.r.m, x.r.s].concat(cC(x.p))));
+    enCours.forEach(p => classement.push(['—', p.equipe || '', p.eleve, p.prenom, '', '● en cours', '', '', ''].slice(0, 9).concat(cC(p))));
     classement.push([]); classement.push([COPIE]);
     const fichiers = [
-      { name: pre + '01_synthese.xlsx', data: xlsxBuild([{ name: 'Synthèse', rows: synth, widths: [30, 60], dec: [1], decRows: [5, 6], filter: false }]) },
-      { name: pre + '02_classement.xlsx', data: xlsxBuild([{ name: 'Classement', rows: classement, widths: [8, 18, 20, 18, 11, 16, 10, 11, 13], dec: [4], filter: true, last: 1 + fin.length + enCours.length }]) }];
+      { name: pre + '01_synthese.xlsx', data: xlsxBuild([{ name: 'Synthèse', rows: synth, widths: [30, 60], dec: [1], decRows: C ? [5, 6, 10] : [5, 6], filter: false }]) },
+      { name: pre + '02_classement.xlsx', data: xlsxBuild([{ name: 'Classement', rows: classement, widths: C ? [8, 18, 20, 18, 11, 16, 10, 11, 13, 15, 15] : [8, 18, 20, 18, 11, 16, 10, 11, 13], dec: C ? [4, 9] : [4], filter: true, last: 1 + fin.length + enCours.length }]) }];
     fin.concat(enCours.map(p => ({ p, r: null, draft: true }))).forEach((x, k) => {
       const p = x.p, rows = [['N°', 'Identifiant', 'Thème', 'Page', 'Question', 'Réponse donnée', 'Bonne réponse', 'Résultat']];
       d.qs.forEach((q, qi) => {
@@ -108,7 +117,15 @@
       rows.push(['Note /20', '', '', '', '', '', '', x.draft ? '● en cours' : Math.round(x.r.note * 10) / 10]);
       rows.push([COPIE]);
       const nom = (p.eleve + '_' + p.prenom).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('eleve' + (k + 1));
-      fichiers.push({ name: pre + '03_detail_' + String(k + 1).padStart(2, '0') + '_' + nom + '.xlsx', data: xlsxBuild([{ name: 'Détail', rows, widths: [6, 10, 22, 8, 60, 40, 40, 24], dec: [7], decRows: [rows.length - 2], filter: true, last: 1 + d.qs.length }]) });
+      const feuilles = [{ name: 'Détail', rows, widths: [6, 10, 22, 8, 60, 40, 40, 24], dec: [7], decRows: [rows.length - 2], filter: true, last: 1 + d.qs.length }];
+      if (C) {
+        const c = coursDe(C, p), cr = [['N°', 'Série', 'Réponse donnée', 'Bonne réponse', 'Résultat', 'Points']];
+        c.l.forEach(x => cr.push([x.num, x.serie || '', x.reponse || '— aucune réponse', x.bonne || '', x.ok ? '✓ Juste' : '✗ Faux', x.pts == null ? '' : x.pts]));
+        const nl = cr.length - 1;
+        cr.push([]); cr.push(['Note cours /20', '', '', '', c.note, '']); cr.push(['Questions justes', '', '', '', c.j + ' / ' + C.n, '']); cr.push([COPIE]);
+        feuilles.push({ name: 'Cours', rows: cr, widths: [8, 40, 40, 30, 14, 10], dec: [4], decRows: [nl + 2], filter: true, last: 1 + nl });
+      }
+      fichiers.push({ name: pre + '03_detail_' + String(k + 1).padStart(2, '0') + '_' + nom + '.xlsx', data: xlsxBuild(feuilles) });
     });
     return { nomZip: num + '-' + date + '.zip', fichiers };
   }
@@ -120,7 +137,8 @@
   // Paquet complet d'un test final pour un jeu (règle 34), à partir des données de la tour.
   // o : { numero, titre, date, seuil, qs (tirage commun : { num, theme, enonce, propositions }),
   //       banque, cle (cle[num] = [indice de la bonne réponse, …]), joueurs : [{ pid, n, nom, prenom, statut, rep }],
-  //       tirageDe(pid) -> choix de l'étudiant (num, perm, …), corriger(joueur) -> { r, erreurs } }
+  //       tirageDe(pid) -> choix de l'étudiant (num, perm, …), corriger(joueur) -> { r, erreurs },
+  //       cours (facultatif) : { n, lignes(pid) -> [{ num, serie, reponse, bonne, ok, pts }] } }
   // Renvoie { erreur } (clé absente, ou correction incomplète : aucun fichier) ou { nomZip, zip (octets) }.
   function paquetTestFinal(o) {
     const refus = exportPossible(o.cle, o.banque);
@@ -136,10 +154,10 @@
       const perm = qs.map(q => (parNum.get(q.id) || {}).perm || []);
       const rep = qs.map(q => { const v = j.rep ? j.rep[q.id] : undefined; return v === undefined ? null : v === 'nsp' ? 4 : v; });
       joueurs.push({ eleve: j.nom || j.n, prenom: j.prenom || '', equipe: '', fin: j.statut === 'terminé', rep, perm,
-        score: res.score });
+        score: res.score, pid: j.pid });
     }
     if (manquantes.length) return { erreur: 'Correction incomplète, aucun fichier créé : ' + manquantes.join(' ; ') };
-    const pack = exporterTestFinal({ numero: o.numero, titre: o.titre, date: o.date, seuil: o.seuil }, { qs, joueurs, score: p => p.score });
+    const pack = exporterTestFinal({ numero: o.numero, titre: o.titre, date: o.date, seuil: o.seuil }, { qs, joueurs, score: p => p.score, cours: o.cours ? { n: o.cours.n, lignes: p => o.cours.lignes(p.pid) } : null });
     const zip = zipStore(pack.fichiers.map(f => ({ name: f.name, data: f.data })));
     return { nomZip: pack.nomZip, zip };
   }
