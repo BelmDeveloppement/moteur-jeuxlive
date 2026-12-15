@@ -50,9 +50,11 @@
   }
 
   // Correction d'un étudiant. Une question sans clé ou absente de la banque est signalée, jamais ignorée.
-  // o = { rep, statut, tirage (choix de l'étudiant), cle, banque }
+  // o = { rep, statut, tirage (choix de l'étudiant), cle, banque, neutralisees (facultatif : numéros retirés du calcul) }
+  // Une question neutralisée est listée (« neutralisée ») mais ne compte pour personne ; la note est recalculée sur les questions restantes.
   function corrigerEtudiant(o) {
     const erreurs = [], lignes = [], ordre = [];
+    const neu = new Set((o.neutralisees || []).map(Number));
     const parNum = new Map((o.banque || []).map(q => [q.num, q]));
     for (const c of o.tirage || []) {
       const q = parNum.get(c.num);
@@ -60,8 +62,13 @@
       if (!q) { erreurs.push('question ' + c.num + ' absente de la banque'); continue; }
       if (!kc || typeof kc[0] !== 'number') { erreurs.push('question ' + c.num + ' : clé absente ou illisible'); continue; }
       const bonne = TEST.positionBonne(c, 'ABCD'[kc[0]]);
-      ordre.push({ num: c.num, bonneIndex: bonne });
       const rep = o.rep ? o.rep[c.num] : undefined;
+      if (neu.has(Number(c.num))) {
+        lignes.push({ num: c.num, enonce: q.enonce, reponse: rep === undefined ? 'sans réponse' : rep === 'nsp' ? 'Je ne sais pas' : c.propositions[c.perm[rep]],
+          bonne: c.propositions[c.perm[bonne]], resultat: 'neutralisée', neutralisee: true });
+        continue;
+      }
+      ordre.push({ num: c.num, bonneIndex: bonne });
       lignes.push({
         num: c.num, enonce: q.enonce,
         reponse: rep === undefined ? 'sans réponse' : rep === 'nsp' ? 'Je ne sais pas' : c.propositions[c.perm[rep]],
@@ -69,7 +76,7 @@
         resultat: rep === undefined || rep === 'nsp' ? 'sans point' : rep === bonne ? '+1' : '−1/3'
       });
     }
-    const r = erreurs.length === 0 && ordre.length ? TEST.corriger(ordre, o.rep || {}) : null;
+    const r = erreurs.length === 0 && ordre.length ? TEST.corriger(ordre, o.rep || {}, neu.size ? ordre.length : undefined) : null;
     return { r, lignes, erreurs, statut: o.statut };
   }
 

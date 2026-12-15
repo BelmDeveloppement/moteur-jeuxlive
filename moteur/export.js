@@ -86,7 +86,7 @@
     const moyC = C && cn.length ? Math.round(10 * cn.reduce((a, b) => a + b, 0) / cn.length) / 10 : 0;
     const synth = [['Indicateur', 'Valeur'],
       ['Jeu', num + ' · ' + cfg.titre],
-      ['Test final', 'Tirage de ' + d.qs.length + ' questions'],
+      ['Test final', 'Tirage de ' + d.qs.length + ' questions' + (d.qs.some(q => q.neu) ? ' dont ' + d.qs.filter(q => q.neu).length + ' neutralisée(s) (non comptées)' : '')],
       ['Étudiants inscrits', d.joueurs.length],
       ['Tests validés', fin.length],
       ['Moyenne /20', Math.round(moy * 10) / 10],
@@ -111,6 +111,7 @@
         if (a == null) { donnee = '— aucune réponse'; res = '– Sans réponse'; }
         else if (a === 4) { donnee = 'Je ne sais pas'; res = '– Je ne sais pas (0 point)'; }
         else { donnee = (a + 1) + '. ' + q.o[p.perm[qi][a]]; res = p.perm[qi][a] === q.ok ? '✓ Bonne' : '✗ Mauvaise'; }
+        if (q.neu) res = '⊘ Neutralisée (non comptée)';
         rows.push([qi + 1, q.id, q.theme, q.page, q.q, donnee, q.o[q.ok], res]);
       });
       rows.push([]);
@@ -138,13 +139,15 @@
   // o : { numero, titre, date, seuil, qs (tirage commun : { num, theme, enonce, propositions }),
   //       banque, cle (cle[num] = [indice de la bonne réponse, …]), joueurs : [{ pid, n, nom, prenom, statut, rep }],
   //       tirageDe(pid) -> choix de l'étudiant (num, perm, …), corriger(joueur) -> { r, erreurs },
-  //       cours (facultatif) : { n, lignes(pid) -> [{ num, serie, reponse, bonne, ok, pts }] } }
+  //       cours (facultatif) : { n, lignes(pid) -> [{ num, serie, reponse, bonne, ok, pts }] },
+  //       neutralisees (facultatif) : numéros retirés du calcul, extras (facultatif) : [{ name, data }] fichiers ajoutés au ZIP }
   // Renvoie { erreur } (clé absente, ou correction incomplète : aucun fichier) ou { nomZip, zip (octets) }.
   function paquetTestFinal(o) {
     const refus = exportPossible(o.cle, o.banque);
     if (refus) return { erreur: refus };
     const qs = o.qs.slice().sort((a, b) => a.num - b.num).map(q => ({
-      id: String(q.num), theme: q.theme || '', page: '—', q: q.enonce, o: q.propositions, ok: o.cle[String(q.num)][0] }));
+      id: String(q.num), theme: q.theme || '', page: '—', q: q.enonce, o: q.propositions, ok: o.cle[String(q.num)][0],
+      neu: (o.neutralisees || []).map(Number).includes(Number(q.num)) }));
     const manquantes = [], joueurs = [];
     for (const j of o.joueurs) {
       const res = o.corriger(j);
@@ -158,7 +161,7 @@
     }
     if (manquantes.length) return { erreur: 'Correction incomplète, aucun fichier créé : ' + manquantes.join(' ; ') };
     const pack = exporterTestFinal({ numero: o.numero, titre: o.titre, date: o.date, seuil: o.seuil }, { qs, joueurs, score: p => p.score, cours: o.cours ? { n: o.cours.n, lignes: p => o.cours.lignes(p.pid) } : null });
-    const zip = zipStore(pack.fichiers.map(f => ({ name: f.name, data: f.data })));
+    const zip = zipStore(pack.fichiers.concat(o.extras || []).map(f => ({ name: f.name, data: f.data })));
     return { nomZip: pack.nomZip, zip };
   }
 

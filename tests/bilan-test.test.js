@@ -53,3 +53,19 @@ test('correction : une question sans clé est signalée, pas ignorée', () => {
   const ok = B.corrigerEtudiant({ rep, statut: 'terminé', tirage, cle: Object.assign(cle, { [absente]: [1, ''] }), banque });
   assert.ok(ok.r && ok.lignes.length === 50 && ok.erreurs.length === 0);
 });
+
+test('questions neutralisées : retirées du calcul, note recalculée sur les questions restantes', () => {
+  const T = require('../moteur/test-final.js'), B = require('../moteur/bilan-test.js');
+  const banque = Array.from({ length: 4 }, (_, i) => ({ num: i + 1, enonce: 'Q' + (i + 1), propositions: ['a', 'b', 'c', 'd'] }));
+  const cle = { 1: [0], 2: [0], 3: [0], 4: [0] };
+  const tirage = banque.map(q => ({ num: q.num, perm: [0, 1, 2, 3], propositions: q.propositions, enonce: q.enonce }));
+  const rep = { 1: 0, 2: 0, 3: 1, 4: 'nsp' };      // 2 bonnes, 1 mauvaise, 1 sans point
+  const sans = B.corrigerEtudiant({ rep, tirage, cle, banque });
+  assert.strictEqual(sans.r.bonnes, 2);
+  const avec = B.corrigerEtudiant({ rep, tirage, cle, banque, neutralisees: [3] });   // la mauvaise est neutralisée
+  assert.strictEqual(avec.r.mauvaises, 0);
+  assert.strictEqual(avec.r.blanches, 1);
+  assert.strictEqual(avec.r.note, Math.round(20 * 2 / 3 * 10) / 10);   // 20 × 2 ÷ 3 questions comptées
+  assert.ok(avec.lignes.find(l => l.num === 3).neutralisee);
+  assert.strictEqual(T.noter(30, 0).note, 12);                           // 50 questions : inchangé (0,4 × bonnes)
+});

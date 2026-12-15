@@ -82,20 +82,22 @@
     });
   }
   // Barème (règle 33) : bonne +1, mauvaise −1/3, « Je ne sais pas » 0 ; note sur 20, plancher 0.
-  function noter(bonnes, mauvaises) {
-    const brut = 0.4 * (bonnes - mauvaises / 3);
+  // total (facultatif) : nombre de questions comptées, inférieur à 50 si des questions sont neutralisées ; note = 20 × (b − m/3) ÷ total.
+  function noter(bonnes, mauvaises, total) {
+    total = total || TOTAL;
+    const brut = (total === TOTAL ? 0.4 : 20 / total) * (bonnes - mauvaises / 3);
     const note = Math.max(0, Math.round(brut * 10) / 10);
-    return { note, reussite: note >= SEUIL, bonnes, mauvaises, blanches: TOTAL - bonnes - mauvaises };
+    return { note, reussite: note >= SEUIL, bonnes, mauvaises, blanches: total - bonnes - mauvaises };
   }
   // Réponses : { num: indexChoisi | 'nsp' }. Corrige contre la clé (bonneIndex) de l'ordre de l'étudiant.
-  function corriger(ordre, reponses) {
+  function corriger(ordre, reponses, total) {
     let bonnes = 0, mauvaises = 0;
     for (const q of ordre) {
       const r = reponses[q.num];
       if (r === undefined || r === 'nsp') continue;
       if (r === q.bonneIndex) bonnes++; else mauvaises++;
     }
-    return noter(bonnes, mauvaises);
+    return noter(bonnes, mauvaises, total);
   }
   // Validation définitive : après ce point, plus de modification.
   function valider(etat) {
