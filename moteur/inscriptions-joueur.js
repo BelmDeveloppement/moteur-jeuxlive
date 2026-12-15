@@ -12,15 +12,26 @@ AC.nouvelleGeneration = function (me, gen, rid) {
   return {me: m, changed: true};
 };
 
-// Message d'inscription envoyé à la TDC. Met à jour le joueur (pseudo, avatar).
-AC.messageInscription = function (me, n, re) {
+// Identité (règle 33) : nom et prénom saisis à l'inscription, transmis en clair avec le pseudo.
+// Renvoie {nom, prenom} nettoyés (espaces retirés, 40 caractères au plus).
+AC.identite = function (o) {
+  const nettoie = v => String(v == null ? '' : v).trim().slice(0, 40);
+  return {nom: nettoie(o && o.nom), prenom: nettoie(o && o.prenom)};
+};
+
+// Message d'inscription envoyé à la TDC. Met à jour le joueur (pseudo, avatar, identité).
+AC.messageInscription = function (me, n, re, id) {
   me.n = n; me.av = me.av || AC.AV[0];
-  return {k: 'J', n: n, av: me.av, re: re ? 1 : 0, g: me.gen};
+  const m = {k: 'J', n: n, av: me.av, re: re ? 1 : 0, g: me.gen};
+  if (id) { Object.assign(me, AC.identite(id)); Object.assign(m, AC.identite(id)); }
+  return m;
 };
 
 // Réinscription automatique : si le joueur a un pseudo, que la TDC ne le connaît pas encore
 // et que la dernière inscription date de plus de 6 s. Renvoie le message ou null.
 AC.messageReinscription = function (me, pub, dejaInscrit, lastJoin, now) {
   if (!(me.n && pub && !dejaInscrit && now - lastJoin > 6000)) return null;
-  return {k: 'J', n: me.n, av: me.av || '', g: me.gen};
+  const m = {k: 'J', n: me.n, av: me.av || '', g: me.gen};
+  if (me.nom !== undefined) { m.nom = me.nom; m.prenom = me.prenom; }
+  return m;
 };

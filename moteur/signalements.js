@@ -53,7 +53,17 @@
     return [entete].concat(lignes).join('\r\n');
   }
 
-  const api = { STATUTS, TYPES_JOUEUR, signalementJoueur, ajouterSignalement, changerStatut, aApprouver, lignesCsv };
+  // File d'attente hors ligne (joueur) : gardée dans le stockage local, renvoyée quand la liaison revient.
+  function lireFile(stockage, cle) { try { return JSON.parse(stockage.getItem(cle) || '[]'); } catch (e) { return []; } }
+  function ecrireFile(stockage, cle, f) { try { stockage.setItem(cle, JSON.stringify(f)); } catch (e) {} }
+  // poster(rec) -> Promise<boolean>. Renvoie ce qui n'a pas pu partir (gardé pour le prochain essai).
+  async function envoyerFile(stockage, cle, poster) {
+    const reste = [];
+    for (const rec of lireFile(stockage, cle)) { const ok = await poster(rec); if (!ok) reste.push(rec); }
+    ecrireFile(stockage, cle, reste);
+    return reste;
+  }
+  const api = { STATUTS, TYPES_JOUEUR, signalementJoueur, ajouterSignalement, changerStatut, aApprouver, lignesCsv, lireFile, ecrireFile, envoyerFile };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AC = Object.assign(root.AC || {}, { SIG: api });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

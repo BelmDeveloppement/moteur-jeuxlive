@@ -113,7 +113,11 @@
     return { nomZip: num + '-' + date + '.zip', fichiers };
   }
 
-  const api = { COPIE, crc32, zipStore, colName, xlsxBuild, exporterTestFinal };
+  // Garde commune (règle 34) : aucun export sans clé de la tour déchiffrée. Renvoie un message, ou null si l'export est possible.
+  const MSG_CLE = 'Chargez la clé (code de la tour) avant l’export : aucun fichier créé.';
+  function exportPossible(cle, banque) { return cle && banque ? null : MSG_CLE; }
+
+  const api = { COPIE, crc32, zipStore, colName, xlsxBuild, exporterTestFinal, exportPossible, MSG_CLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JeuxLiveExport = api;
 })(typeof window !== 'undefined' ? window : globalThis);
