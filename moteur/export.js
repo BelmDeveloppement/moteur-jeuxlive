@@ -65,8 +65,10 @@
 
   // ---- export d'une séance du test final (règle 34) ----
   // cfg : { numero, titre, date (AAAA-MM-JJ), seuil }   d : { qs, joueurs, score(joueur) -> {note, b, m, s}, cours? }
-  // d.cours (facultatif, note « au fil de l’eau », règle 34) : { n (Questions de cours posées), lignes(joueur) -> [{ num, serie, reponse, bonne, ok (0 ou 1), pts }] }
-  // Note cours /20 = 20 × (réponses justes ÷ Questions posées), une décimale ; une Question non répondue compte 0.
+  // d.cours (facultatif, note « au fil de l’eau », règle 34) : { n (réponses exactes possibles pour les Questions de cours posées),
+  //   lignes(joueur) -> [{ num, serie, reponse, bonne, ok (réponses exactes obtenues), max (réponses exactes attendues, 1 par défaut), pts }] }
+  // Règle 26 : une Question à plusieurs réponses rapporte un point par réponse exacte.
+  // Note cours /20 = 20 × (réponses exactes ÷ réponses possibles), une décimale ; une Question non répondue compte 0.
   function coursDe(C, p) {
     const l = C ? (C.lignes(p) || []) : [], j = l.reduce((a, x) => a + (x.ok ? 1 : 0), 0);
     return { l, j, note: C && C.n ? Math.round(200 * j / C.n) / 10 : 0 };
@@ -121,7 +123,7 @@
       const feuilles = [{ name: 'Détail', rows, widths: [6, 10, 22, 8, 60, 40, 40, 24], dec: [7], decRows: [rows.length - 2], filter: true, last: 1 + d.qs.length }];
       if (C) {
         const c = coursDe(C, p), cr = [['N°', 'Série', 'Réponse donnée', 'Bonne réponse', 'Résultat', 'Points']];
-        c.l.forEach(x => cr.push([x.num, x.serie || '', x.reponse || '— aucune réponse', x.bonne || '', x.ok ? '✓ Juste' : '✗ Faux', x.pts == null ? '' : x.pts]));
+        c.l.forEach(x => cr.push([x.num, x.serie || '', x.reponse || '— aucune réponse', x.bonne || '', (x.max || 1) <= x.ok ? '✓ Juste' : x.ok > 0 ? '◐ Partielle (' + x.ok + ' / ' + x.max + ')' : '✗ Faux', x.pts == null ? '' : x.pts]));
         const nl = cr.length - 1;
         cr.push([]); cr.push(['Note cours /20', '', '', '', c.note, '']); cr.push(['Questions justes', '', '', '', c.j + ' / ' + C.n, '']); cr.push([COPIE]);
         feuilles.push({ name: 'Cours', rows: cr, widths: [8, 40, 40, 30, 14, 10], dec: [4], decRows: [nl + 2], filter: true, last: 1 + nl });

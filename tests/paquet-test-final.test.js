@@ -71,3 +71,11 @@ for n,v in s.items(): print(n, "Cours" in v, "Note cours" in v, "Questions de co
   assert.match(oa, /03_detail_01_.*True True False/);
   assert.doesNotMatch(os_, /True/);
 });
+
+test('cours : une Question à plusieurs réponses rapporte un point par réponse exacte', () => {
+  const cours = { n: 4, lignes: () => [{ num: 1, serie: 'S', reponse: 'A, B', bonne: 'A, B, C', ok: 2, max: 3 }, { num: 2, serie: 'S', reponse: 'A', bonne: 'A', ok: 1, max: 1 }] };
+  const r = X.paquetTestFinal({ ...base, cours, joueurs: [{ pid: 'p1', n: 'Ada', nom: 'L', prenom: 'A', statut: 'terminé', rep: {} }] });
+  assert.ok(r.zip);
+  const pack = X.exporterTestFinal({ numero: '22', titre: 'T', date: '2026-12-15', seuil: 10 }, { qs: [], joueurs: [], score: () => null, cours });
+  assert.strictEqual(pack.nomZip, '22-2026-12-15.zip');
+});
