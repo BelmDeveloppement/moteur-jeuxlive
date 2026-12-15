@@ -93,7 +93,30 @@
       signaux: { nom: 'Signalements', entetes: ['Pseudo', 'Origine', 'Type', 'Texte', 'Statut', 'Question'], lignes: t.signaux.concat([[], [COPYRIGHT_XLSX]]) }
     };
   }
-  const api = { crc32, fabriquerZip, classeur, feuillesDe, colonne, feuilleXml, COPYRIGHT_XLSX };
+  // Garde commune (règle 34) : aucun export sans clé de la tour déchiffrée. Renvoie un message, ou null si l'export est possible.
+  const MSG_CLE = 'Chargez la clé (code de la tour) avant l’export : aucun fichier créé.';
+  function exportPossible(cle, banque) { return cle && banque ? null : MSG_CLE; }
+  // Export complet du test final : quatre classeurs dans un ZIP « numéro-AAAA-MM-JJ.zip ». Renvoie { erreur } ou { zip, nom }.
+  async function exporterTest(o) {
+    const refus = exportPossible(o.cle, o.banque);
+    if (refus) return { erreur: refus };
+    const p = o.prefixe, f = feuillesDe(o.t);
+    const fichiers = [
+      { nom: p + '_Test-final_Synthese_classe.xlsx', octets: await classeur([f.synthese]) },
+      { nom: p + '_Test-final_Detail.xlsx', octets: await classeur([f.detail]) },
+      { nom: p + '_Classement_seance.xlsx', octets: await classeur([f.classement]) },
+      { nom: p + '_Signalements.xlsx', octets: await classeur([f.signaux]) }
+    ];
+    return { zip: fabriquerZip(fichiers), nom: p + '-' + o.date + '.zip' };
+  }
+  // Synthèse seule (bouton « Exporter (xlsx) »). Renvoie { erreur } ou { xlsx, nom }.
+  async function exporterSynthese(o) {
+    const refus = exportPossible(o.cle, o.banque);
+    if (refus) return { erreur: refus };
+    const f = feuillesDe(o.t);
+    return { xlsx: await classeur([f.synthese, f.classement]), nom: o.prefixe + '_resultats_' + o.date + '.xlsx' };
+  }
+  const api = { crc32, fabriquerZip, classeur, feuillesDe, colonne, feuilleXml, COPYRIGHT_XLSX, exportPossible, exporterTest, exporterSynthese, MSG_CLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AC = Object.assign(root.AC || {}, { EXPORT: api });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
