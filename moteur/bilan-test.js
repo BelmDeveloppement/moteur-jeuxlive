@@ -73,7 +73,17 @@
     return { r, lignes, erreurs, statut: o.statut };
   }
 
-  const api = { nettoyer, appliquer, corrigerEtudiant };
+  // Message d'inscription du joueur (règle 33) : pseudo obligatoire, nom et prénom obligatoires.
+  // Renvoie { erreur } ou { message }.
+  function preparerInscription(pid, o) {
+    const nettoie = (v, l) => String(v == null ? '' : v).trim().slice(0, l);
+    const n = nettoie(o && o.pseudo, 16), nom = nettoie(o && o.nom, 40), prenom = nettoie(o && o.prenom, 40);
+    if (!n) return { erreur: 'Saisissez un pseudo.' };
+    if (!nom || !prenom) return { erreur: 'Saisissez votre nom et votre prénom.' };
+    return { message: { k: 'J', pid, n, av: nettoie(o.av, 16), nom, prenom } };
+  }
+
+  const api = { nettoyer, appliquer, corrigerEtudiant, preparerInscription };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AC = Object.assign(root.AC || {}, { BILAN: api });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
