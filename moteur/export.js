@@ -117,7 +117,34 @@
   const MSG_CLE = 'Chargez la clé (code de la tour) avant l’export : aucun fichier créé.';
   function exportPossible(cle, banque) { return cle && banque ? null : MSG_CLE; }
 
-  const api = { COPIE, crc32, zipStore, colName, xlsxBuild, exporterTestFinal, exportPossible, MSG_CLE };
+  // Paquet complet d'un test final pour un jeu (règle 34), à partir des données de la tour.
+  // o : { numero, titre, date, seuil, qs (tirage commun : { num, theme, enonce, propositions }),
+  //       banque, cle (cle[num] = [indice de la bonne réponse, …]), joueurs : [{ pid, n, nom, prenom, statut, rep }],
+  //       tirageDe(pid) -> choix de l'étudiant (num, perm, …), corriger(joueur) -> { r, erreurs } }
+  // Renvoie { erreur } (clé absente, ou correction incomplète : aucun fichier) ou { nomZip, zip (octets) }.
+  function paquetTestFinal(o) {
+    const refus = exportPossible(o.cle, o.banque);
+    if (refus) return { erreur: refus };
+    const qs = o.qs.slice().sort((a, b) => a.num - b.num).map(q => ({
+      id: String(q.num), theme: q.theme || '', page: '—', q: q.enonce, o: q.propositions, ok: o.cle[String(q.num)][0] }));
+    const manquantes = [], joueurs = [];
+    for (const j of o.joueurs) {
+      const res = o.corriger(j);
+      if (res.erreurs && res.erreurs.length) { manquantes.push(j.n + ' (' + res.erreurs.join(', ') + ')'); continue; }
+      const choix = o.tirageDe(j.pid);
+      const parNum = new Map(choix.map(c => [String(c.num), c]));
+      const perm = qs.map(q => (parNum.get(q.id) || {}).perm || []);
+      const rep = qs.map(q => { const v = j.rep ? j.rep[q.id] : undefined; return v === undefined ? null : v === 'nsp' ? 4 : v; });
+      joueurs.push({ eleve: j.nom || j.n, prenom: j.prenom || '', equipe: '', fin: j.statut === 'terminé', rep, perm,
+        score: res.score });
+    }
+    if (manquantes.length) return { erreur: 'Correction incomplète, aucun fichier créé : ' + manquantes.join(' ; ') };
+    const pack = exporterTestFinal({ numero: o.numero, titre: o.titre, date: o.date, seuil: o.seuil }, { qs, joueurs, score: p => p.score });
+    const zip = zipStore(pack.fichiers.map(f => ({ name: f.name, data: f.data })));
+    return { nomZip: pack.nomZip, zip };
+  }
+
+  const api = { COPIE, crc32, zipStore, colName, xlsxBuild, exporterTestFinal, exportPossible, MSG_CLE, paquetTestFinal };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JeuxLiveExport = api;
 })(typeof window !== 'undefined' ? window : globalThis);
