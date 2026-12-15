@@ -2,7 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert');
 const B = require('../moteur/bilan-test.js');
 const T = require('../moteur/test-final.js');
-const fs = require('fs');
 
 const etat = () => ({ joueurs: new Map(), valides: new Map(), enCours: new Map(), enAttente: new Map() });
 const J = { k: 'J', n: 'Ada', nom: 'Lovelace', prenom: 'Ada', av: '🦊' };
@@ -40,8 +39,7 @@ test('réponses invalides filtrées', () => {
 });
 
 test('correction : une question sans clé est signalée, pas ignorée', () => {
-  const b = JSON.parse(fs.readFileSync(__dirname + '/../../26-cnam-systemes-information/publication/banque-joueur.json', 'utf8'));
-  const banque = b.q.map(x => ({ num: x[0], theme: x[1], niveau: x[2], enonce: x[3], propositions: x[4] }));
+  const banque = Array.from({ length: 60 }, (_, i) => ({ num: i + 1, theme: 'T', niveau: i % 3, enonce: 'Question ' + (i + 1), propositions: ['a', 'b', 'c', 'd'] }));
   const tirage = T.choixEtudiant(T.tirer(banque, 'JEU26T7K9'), 'JEU26T7K9|p1');
   const cle = {};
   for (const c of tirage) cle[String(c.num)] = [0, ''];
