@@ -92,3 +92,22 @@ test('choix : même ordre pour le joueur et pour la tour, bonne réponse retrouv
   }
   assert.notDeepStrictEqual(T.choixEtudiant(t, 'S9|pidB').map(c => c.num), pour.map(c => c.num));
 });
+
+test('depaqueter : format publiable compact -> objets {num, theme, niveau, enonce, propositions}', () => {
+  const pub = {
+    themes: [['Thème A', ''], ['Thème B', '']],
+    q: [
+      [1, 0, 2, 'Énoncé 1 ?', ['a', 'b', 'c', 'd']],
+      [2, 1, 1, 'Énoncé 2 ?', ['e', 'f', 'g', 'h']],
+    ],
+  };
+  const out = T.depaqueter(pub);
+  assert.deepStrictEqual(out, [
+    { num: 1, theme: 'Thème A', niveau: 2, enonce: 'Énoncé 1 ?', propositions: ['a', 'b', 'c', 'd'] },
+    { num: 2, theme: 'Thème B', niveau: 1, enonce: 'Énoncé 2 ?', propositions: ['e', 'f', 'g', 'h'] },
+  ]);
+});
+
+test('depaqueter : entrée vide ne plante pas', () => {
+  assert.deepStrictEqual(T.depaqueter({ themes: [], q: [] }), []);
+});

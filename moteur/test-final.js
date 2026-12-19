@@ -35,6 +35,14 @@
     for (const k of Object.keys(brut)) out[k] = Math.min(brut[k].n, effectifs[k]);
     return out;
   }
+  // Dépaquette le format publiable compact (produit par les scripts de fabrication de banque) en
+  // objets {num, theme, niveau, enonce, propositions} attendus par tirer()/choixEtudiant().
+  // pub = { themes: [[label, ...] , ...], q: [[num, indexThème, niveau, enonce, propositions], ...] }
+  function depaqueter(pub) {
+    const labels = (pub.themes || []).map(t => t[0]);
+    return (pub.q || []).map(([num, ti, niveau, enonce, propositions]) =>
+      ({ num, theme: labels[ti], niveau, enonce, propositions }));
+  }
   function tirer(banque, graine, total) {
     total = total || TOTAL;
     const rnd = prng('tirage|' + graine);
@@ -104,7 +112,7 @@
     if (etat.valide) return etat;
     return Object.assign({}, etat, { valide: true });
   }
-  const api = { TOTAL, SEUIL, prng, repartir, tirer, choixEtudiant, positionBonne, ordreEtudiant, noter, corriger, valider };
+  const api = { TOTAL, SEUIL, prng, repartir, depaqueter, tirer, choixEtudiant, positionBonne, ordreEtudiant, noter, corriger, valider };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AC = Object.assign(root.AC || {}, { TEST: api });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
