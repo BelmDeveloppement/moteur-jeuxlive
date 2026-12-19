@@ -23,3 +23,10 @@ Voir le fichier LICENSE.
 - Chaque jeu doit définir `CONFIG_JEU` avant le chargement du moteur, par exemple `{ numero: '26', titre: 'Systèmes d’information', seuil: 10 }`. Le moteur ne contient aucun numéro ni titre de jeu.
 - Nom du zip : « numéro-date.zip » (ex. `26-2026-12-14.zip`) ; fichiers préfixés par le numéro du jeu.
 - Non fait : la note « au fil de l'eau » (règle 34) demande un journal des réponses par joueur, qui n'existe pas encore dans le moteur.
+
+## Équipes (règle 13)
+`moteur/equipes.js` : les 5 couleurs de jetons fixes de l'auteur (bleu, vert, orange, rouge, rose), dans cet ordre, chacune avec un nom complet et un symbole propre (règle 9 : jamais la couleur seule, même pour vert et rouge).
+- `equipesActives(n)` : les équipes actives de la séance, n entre 2 et 5 (règle 13).
+- `equipeAEquilibrer(joueurs, actives)` : à l'inscription, propose l'équipe la moins fournie parmi les actives.
+- `classementEquipes(joueurs, CLASSEMENT, actives)` : score d'équipe = somme des points des joueurs qui la composent (un score par identifiant, règle 8), même mise en forme que `CLASSEMENT.classement` (rang, barre, texte).
+Un jeu en mode individuel ignore simplement ce module. Premier jeu à l'utiliser : jeu 28 (Cybermenaces et risques).
