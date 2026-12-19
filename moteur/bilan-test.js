@@ -87,7 +87,11 @@
     const n = nettoie(o && o.pseudo, 16), nom = nettoie(o && o.nom, 40), prenom = nettoie(o && o.prenom, 40);
     if (!n) return { erreur: 'Saisissez un pseudo.' };
     if (!nom || !prenom) return { erreur: 'Saisissez votre nom et votre prénom.' };
-    return { message: { k: 'J', pid, n, av: nettoie(o.av, 16), nom, prenom } };
+    // equipe (règle 13) : optionnelle, pour les jeux en mode équipes ; absente en mode individuel.
+    const equipe = o && o.equipe ? nettoie(o.equipe, 10) : '';
+    const message = { k: 'J', pid, n, av: nettoie(o.av, 16), nom, prenom };
+    if (equipe) message.equipe = equipe;
+    return { message };
   }
 
   const api = { nettoyer, appliquer, corrigerEtudiant, preparerInscription };

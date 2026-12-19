@@ -36,3 +36,10 @@ test('inscription : pseudo, nom et prénom obligatoires, champs nettoyés', () =
   const m = B.preparerInscription('p1', { pseudo: '  Ada  ', nom: 'Lovelace', prenom: 'Ada', av: '🦊' }).message;
   assert.deepStrictEqual(m, { k: 'J', pid: 'p1', n: 'Ada', av: '🦊', nom: 'Lovelace', prenom: 'Ada' });
 });
+
+test('inscription : équipe (règle 13) optionnelle, absente en mode individuel', () => {
+  const sansEquipe = B.preparerInscription('p1', { pseudo: 'Ada', nom: 'Lovelace', prenom: 'Ada' }).message;
+  assert.ok(!('equipe' in sansEquipe));
+  const avecEquipe = B.preparerInscription('p1', { pseudo: 'Ada', nom: 'Lovelace', prenom: 'Ada', equipe: 'bleu' }).message;
+  assert.equal(avecEquipe.equipe, 'bleu');
+});
