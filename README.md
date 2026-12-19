@@ -9,6 +9,12 @@ Chaque jeu charge ces fichiers après `const AC = {};`.
 
 Statut : `transport/relais.js` est extrait à l'identique de lan-live et testé (deux postes via un relais de test). `moteur/moteur.js` est l'ancienne version PeerJS, conservée tant que « Briser la chaîne » n'a pas migré. Le jeu 26 (systèmes d'information) est le premier jeu à partir de ce moteur, sans dépendre du jeu 22.
 
+## Questions de cours à plusieurs réponses (règle 26)
+`moteur/points-cours.js` accepte deux formes de clé par question :
+- une seule bonne réponse : `{ b: 'A' }` (comportement d'origine, inchangé) ;
+- plusieurs bonnes réponses : `{ bs: ['A', 'C'] }` — un point par réponse exacte cochée (règle 26). La réponse du joueur est alors un tableau d'indices (`coursRep.get(pid)[q] = [0, 2]`), et non un indice seul.
+`noteFilEau` ramène les points sur le total atteignable des Questions posées (`maxPointsCours`), et non sur leur nombre, pour qu'une Question à plusieurs réponses ne fausse pas la note. Premier jeu à utiliser cette extension : jeu 28 (Cybermenaces et risques).
+
 © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.
 Voir le fichier LICENSE.
 
