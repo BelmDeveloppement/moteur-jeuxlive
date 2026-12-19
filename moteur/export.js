@@ -70,7 +70,10 @@
   // Règle 26 : une Question à plusieurs réponses rapporte un point par réponse exacte.
   // Note cours /20 = 20 × (réponses exactes ÷ réponses possibles), une décimale ; une Question non répondue compte 0.
   function coursDe(C, p) {
-    const l = C ? (C.lignes(p) || []) : [], j = l.reduce((a, x) => a + (x.ok ? 1 : 0), 0);
+    // x.ok est un nombre de réponses exactes obtenues sur la ligne (1 par défaut pour une Question
+    // à une seule réponse ; davantage pour une Question à plusieurs réponses, règle 26) : on les additionne,
+    // on ne compte pas 1 par ligne répondue (une Question partiellement juste ne vaut pas une Question entière).
+    const l = C ? (C.lignes(p) || []) : [], j = l.reduce((a, x) => a + (Number(x.ok) || 0), 0);
     return { l, j, note: C && C.n ? Math.round(200 * j / C.n) / 10 : 0 };
   }
   // Renvoie { nomZip, fichiers } : nomZip = « numéro-date.zip » ; chaque fichier porte le numéro du jeu en préfixe.

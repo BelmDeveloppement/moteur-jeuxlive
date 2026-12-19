@@ -62,3 +62,30 @@ test('une étudiante en cours est listée « ● en cours », sans note', () => 
 test('crc32 de référence', () => {
   assert.strictEqual(X.crc32(new TextEncoder().encode('123456789')), 0xCBF43926);
 });
+
+// Combiner la note « au fil de l'eau » (règle 26, cours) avec le test final (règle 34, export unique).
+test('d.cours : la note au fil de l’eau compte les réponses exactes obtenues, pas 1 par ligne répondue', () => {
+  // Une Question à plusieurs réponses (2 réponses exactes attendues, les 2 obtenues) ne doit pas
+  // compter comme une seule « ligne juste » : il doit manquer le plein (200 * 2 / 2 / 10 = 20.0),
+  // pas la moitié (ce que donnait l’ancien bug qui comptait 1 par ligne où ok > 0).
+  const cours = {
+    n: 2, // réponses exactes possibles pour les Questions de cours posées
+    lignes: p => (p.eleve === 'Durand' ? [{ num: 1, serie: '', reponse: 'A, B', bonne: 'A, B', ok: 2, max: 2, pts: 2 }] : []),
+  };
+  const r = X.exporterTestFinal({ numero: '28', titre: 't', date: '2026-12-20' }, { qs, joueurs, score, cours });
+  const detail = r.fichiers.find(f => f.name.includes('Durand'));
+  assert.ok(detail, 'une feuille de détail doit exister pour Durand');
+  const texte = new TextDecoder().decode(detail.data);
+  assert.ok(texte.includes('Note cours'));
+  // La ligne « Note cours /20 » porte sa valeur numérique juste après, dans la même ligne de la feuille :
+  // elle doit être 20 (plein, les 2 réponses exactes comptées), jamais 10 (bug : 1 point par ligne répondue).
+  const m = texte.match(/Note cours[^<]*<\/t><\/is><\/c>(?:<c[^>]*\/>)*<c[^>]*><v>([\d.]+)<\/v>/);
+  assert.ok(m, 'valeur numérique de « Note cours /20 » introuvable dans le XML : ' + texte.slice(0, 200));
+  assert.strictEqual(Number(m[1]), 20, 'note cours attendue à 20 (pas 10, bug corrigé)');
+});
+
+test('d.cours absent : comportement inchangé (pas de colonnes cours)', () => {
+  const r = X.exporterTestFinal({ numero: '26', titre: 't', date: '2026-12-14' }, { qs, joueurs, score });
+  const classement = new TextDecoder().decode(r.fichiers[1].data);
+  assert.ok(!classement.includes('Note cours'));
+});
