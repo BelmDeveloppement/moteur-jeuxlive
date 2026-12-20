@@ -3,6 +3,7 @@
 /* Le numéro et le titre du jeu viennent de la configuration du jeu (CONFIG_JEU), jamais écrits en dur ici. */
 (function (root) {
   'use strict';
+  const LIVRABLES = (typeof module !== 'undefined' && module.exports) ? require('./livrables.js') : root.AC.LIVRABLES;
   const COPIE = '© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.';
   const enc = new TextEncoder();
 
@@ -76,6 +77,25 @@
     const l = C ? (C.lignes(p) || []) : [], j = l.reduce((a, x) => a + (Number(x.ok) || 0), 0);
     return { l, j, note: C && C.n ? Math.round(200 * j / C.n) / 10 : 0 };
   }
+  // Livrables (convention « livrables-modèles ») : une note par livrable noté, ou null si non noté
+  // (« en attente », exclu du calcul, règle « convention-livrables-modeles »).
+  // L : { items: [{ id, titre }], noteDe(p, id) -> note /20 ou null }
+  function livrablesDe(L, p) {
+    const lignes = (L ? (L.items || []) : []).map(it => {
+      const n = L.noteDe(p, it.id);
+      return { id: it.id, titre: it.titre, note: (typeof n === 'number') ? n : null };
+    });
+    const notes = lignes.filter(x => x.note != null).map(x => x.note);
+    return { lignes, notes };
+  }
+  // Note « au fil de l'eau » combinée (règle commune du moteur, AC.LIVRABLES.noteFilEau) : moyenne à
+  // égalité de la note des Questions (coursDe) et de la moyenne des livrables notés. Sans livrable
+  // déclaré ou sans livrable noté, la note reste celle des Questions (comportement inchangé).
+  function noteCoursCombinee(C, L, p) {
+    const c = coursDe(C, p);
+    if (!L) return c.note;
+    return LIVRABLES.noteFilEau(c.note, livrablesDe(L, p).notes);
+  }
   // Renvoie { nomZip, fichiers } : nomZip = « numéro-date.zip » ; chaque fichier porte le numéro du jeu en préfixe.
   function exporterTestFinal(cfg, d) {
     if (!cfg || !String(cfg.numero || '').trim()) throw new Error('Numéro de jeu manquant (AC.CONFIG.numero)');
@@ -87,8 +107,14 @@
     const notes = fin.map(x => x.r.note).sort((a, b) => a - b);
     const moy = notes.length ? notes.reduce((a, b) => a + b, 0) / notes.length : 0;
     const med = notes.length ? (notes.length % 2 ? notes[(notes.length - 1) / 2] : (notes[notes.length / 2 - 1] + notes[notes.length / 2]) / 2) : 0;
-    const C = d.cours || null, cn = d.joueurs.map(p => coursDe(C, p).note);
+    const C = d.cours || null, L = d.livrables || null, cn = d.joueurs.map(p => noteCoursCombinee(C, L, p));
     const moyC = C && cn.length ? Math.round(10 * cn.reduce((a, b) => a + b, 0) / cn.length) / 10 : 0;
+    const livStats = (() => {
+      if (!L) return null;
+      let notes = 0, total = 0;
+      d.joueurs.forEach(p => { const lg = livrablesDe(L, p); total += lg.lignes.length; notes += lg.notes.length; });
+      return { notes, total };
+    })();
     const synth = [['Indicateur', 'Valeur'],
       ['Jeu', num + ' · ' + cfg.titre],
       ['Test final', 'Tirage de ' + d.qs.length + ' questions' + (d.qs.some(q => q.neu) ? ' dont ' + d.qs.filter(q => q.neu).length + ' neutralisée(s) (non comptées)' : '')],
@@ -98,17 +124,25 @@
       ['Médiane /20', Math.round(med * 10) / 10],
       ['Réussite (≥ ' + seuil + '/20)', fin.length ? '✓ ' + ok + ' réussi(s) / ✗ ' + (fin.length - ok) + ' non réussi(s) sur ' + fin.length : '—'],
       ['Seuil de réussite', seuil + '/20']]
-      .concat(C ? [['Questions de cours posées', C.n], ['Moyenne cours /20', moyC]] : [])
+      .concat(C ? [['Questions de cours posées', C.n], ['Moyenne cours /20 (au fil de l’eau)', moyC]] : [])
+      .concat(L ? [['Livrables notés', livStats.notes + ' / ' + livStats.total]] : [])
       .concat([['Date d’export', date], [COPIE]]);
     const triees = fin.slice().sort((a, b) => b.r.note - a.r.note);
-    const classement = [['Rang', 'Équipe', 'Nom', 'Prénom', 'Note /20', 'Résultat', 'Bonnes', 'Mauvaises', 'Sans réponse'].concat(C ? ['Note cours /20', 'Cours : justes'] : [])];
-    const cC = p => { if (!C) return []; const c = coursDe(C, p); return [c.note, c.j + ' / ' + C.n]; };
+    const classement = [['Rang', 'Équipe', 'Nom', 'Prénom', 'Note /20', 'Résultat', 'Bonnes', 'Mauvaises', 'Sans réponse'].concat(C ? ['Note cours /20', 'Cours : justes'].concat(L ? ['Livrables notés'] : []) : [])];
+    const cC = p => {
+      if (!C) return [];
+      const c = coursDe(C, p), combinee = noteCoursCombinee(C, L, p);
+      const base = [combinee, c.j + ' / ' + C.n];
+      if (!L) return base;
+      const lg = livrablesDe(L, p);
+      return base.concat([lg.notes.length + ' / ' + lg.lignes.length]);
+    };
     triees.forEach((x, k) => classement.push([k + 1, x.p.equipe || '', x.p.eleve, x.p.prenom, Math.round(x.r.note * 10) / 10, x.r.note >= seuil ? '✓ Réussi' : '✗ Non réussi', x.r.b, x.r.m, x.r.s].concat(cC(x.p))));
     enCours.forEach(p => classement.push(['—', p.equipe || '', p.eleve, p.prenom, '', '● en cours', '', '', ''].slice(0, 9).concat(cC(p))));
     classement.push([]); classement.push([COPIE]);
     const fichiers = [
       { name: pre + '01_synthese.xlsx', data: xlsxBuild([{ name: 'Synthèse', rows: synth, widths: [30, 60], dec: [1], decRows: C ? [5, 6, 10] : [5, 6], filter: false }]) },
-      { name: pre + '02_classement.xlsx', data: xlsxBuild([{ name: 'Classement', rows: classement, widths: C ? [8, 18, 20, 18, 11, 16, 10, 11, 13, 15, 15] : [8, 18, 20, 18, 11, 16, 10, 11, 13], dec: C ? [4, 9] : [4], filter: true, last: 1 + fin.length + enCours.length }]) }];
+      { name: pre + '02_classement.xlsx', data: xlsxBuild([{ name: 'Classement', rows: classement, widths: (C ? [8, 18, 20, 18, 11, 16, 10, 11, 13, 15, 15] : [8, 18, 20, 18, 11, 16, 10, 11, 13]).concat(C && L ? [15] : []), dec: C ? [4, 9] : [4], filter: true, last: 1 + fin.length + enCours.length }]) }];
     fin.concat(enCours.map(p => ({ p, r: null, draft: true }))).forEach((x, k) => {
       const p = x.p, rows = [['N°', 'Identifiant', 'Thème', 'Page', 'Question', 'Réponse donnée', 'Bonne réponse', 'Résultat']];
       d.qs.forEach((q, qi) => {
@@ -128,8 +162,33 @@
         const c = coursDe(C, p), cr = [['N°', 'Série', 'Réponse donnée', 'Bonne réponse', 'Résultat', 'Points']];
         c.l.forEach(x => cr.push([x.num, x.serie || '', x.reponse || '— aucune réponse', x.bonne || '', (x.max || 1) <= x.ok ? '✓ Juste' : x.ok > 0 ? '◐ Partielle (' + x.ok + ' / ' + x.max + ')' : '✗ Faux', x.pts == null ? '' : x.pts]));
         const nl = cr.length - 1;
-        cr.push([]); cr.push(['Note cours /20', '', '', '', c.note, '']); cr.push(['Questions justes', '', '', '', c.j + ' / ' + C.n, '']); cr.push([COPIE]);
-        feuilles.push({ name: 'Cours', rows: cr, widths: [8, 40, 40, 30, 14, 10], dec: [4], decRows: [nl + 2], filter: true, last: 1 + nl });
+        cr.push([]);
+        const decRowsCours = [nl + 2];
+        if (L) {
+          const lg = livrablesDe(L, p);
+          const moyLiv = lg.notes.length ? Math.round(10 * lg.notes.reduce((a, b) => a + b, 0) / lg.notes.length) / 10 : null;
+          cr.push(['Note Questions /20', '', '', '', c.note, '']);
+          cr.push(['Questions justes', '', '', '', c.j + ' / ' + C.n, '']);
+          cr.push(['Note livrables (moyenne) /20', '', '', '', moyLiv == null ? '—' : moyLiv, '']);
+          cr.push(['Note cours /20 (au fil de l’eau)', '', '', '', noteCoursCombinee(C, L, p), '']);
+          decRowsCours.push(nl + 4, nl + 5);
+        } else {
+          cr.push(['Note cours /20', '', '', '', c.note, '']);
+          cr.push(['Questions justes', '', '', '', c.j + ' / ' + C.n, '']);
+        }
+        cr.push([COPIE]);
+        feuilles.push({ name: 'Cours', rows: cr, widths: [8, 40, 40, 30, 14, 10], dec: [4], decRows: decRowsCours, filter: true, last: 1 + nl });
+      }
+      if (L) {
+        const lg = livrablesDe(L, p);
+        const lrows = [['Exercice', 'Titre', 'Statut', 'Note /20']];
+        lg.lignes.forEach(x => lrows.push([x.id, x.titre || '', x.note == null ? '● en attente' : '✓ noté', x.note == null ? '' : x.note]));
+        const nlr = lrows.length - 1;
+        const moyLiv = lg.notes.length ? Math.round(10 * lg.notes.reduce((a, b) => a + b, 0) / lg.notes.length) / 10 : null;
+        lrows.push([]);
+        lrows.push(['Moyenne livrables /20', '', '', moyLiv == null ? '—' : moyLiv]);
+        lrows.push([COPIE]);
+        feuilles.push({ name: 'Livrables', rows: lrows, widths: [14, 40, 16, 12], dec: [3], decRows: [nlr + 2], filter: true, last: 1 + nlr });
       }
       fichiers.push({ name: pre + '03_detail_' + String(k + 1).padStart(2, '0') + '_' + nom + '.xlsx', data: xlsxBuild(feuilles) });
     });
@@ -145,6 +204,7 @@
   //       banque, cle (cle[num] = [indice de la bonne réponse, …]), joueurs : [{ pid, n, nom, prenom, statut, rep }],
   //       tirageDe(pid) -> choix de l'étudiant (num, perm, …), corriger(joueur) -> { r, erreurs },
   //       cours (facultatif) : { n, lignes(pid) -> [{ num, serie, reponse, bonne, ok, pts }] },
+  //       livrables (facultatif, convention « livrables-modèles ») : { items: [{ id, titre }], noteDe(pid, id) -> note /20 ou null },
   //       neutralisees (facultatif) : numéros retirés du calcul, extras (facultatif) : [{ name, data }] fichiers ajoutés au ZIP }
   // Renvoie { erreur } (clé absente, ou correction incomplète : aucun fichier) ou { nomZip, zip (octets) }.
   function paquetTestFinal(o) {
@@ -165,7 +225,9 @@
         score: res.score, pid: j.pid });
     }
     if (manquantes.length) return { erreur: 'Correction incomplète, aucun fichier créé : ' + manquantes.join(' ; ') };
-    const pack = exporterTestFinal({ numero: o.numero, titre: o.titre, date: o.date, seuil: o.seuil }, { qs, joueurs, score: p => p.score, cours: o.cours ? { n: o.cours.n, lignes: p => o.cours.lignes(p.pid) } : null });
+    const pack = exporterTestFinal({ numero: o.numero, titre: o.titre, date: o.date, seuil: o.seuil }, { qs, joueurs, score: p => p.score,
+      cours: o.cours ? { n: o.cours.n, lignes: p => o.cours.lignes(p.pid) } : null,
+      livrables: o.livrables ? { items: o.livrables.items, noteDe: (p, id) => o.livrables.noteDe(p.pid, id) } : null });
     const zip = zipStore(pack.fichiers.concat(o.extras || []).map(f => ({ name: f.name, data: f.data })));
     return { nomZip: pack.nomZip, zip };
   }

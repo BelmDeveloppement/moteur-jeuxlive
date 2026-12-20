@@ -89,3 +89,45 @@ test('d.cours absent : comportement inchangé (pas de colonnes cours)', () => {
   const classement = new TextDecoder().decode(r.fichiers[1].data);
   assert.ok(!classement.includes('Note cours'));
 });
+
+// Intégration de la note de livrable (convention « livrables-modèles ») dans l'export combiné : la note
+// « au fil de l'eau » devient la moyenne à égalité de la note des Questions et de la moyenne des livrables
+// notés (AC.LIVRABLES.noteFilEau, moteur commun, règle 41). Un livrable non noté est exclu du calcul.
+const livrablesItems = [{ id: 'ex1', titre: 'Identification des cybermenaces' }, { id: 'ex2', titre: 'Analyse des conséquences' }];
+test('d.livrables : la note cours combine Questions et livrables (moyenne à égalité)', () => {
+  const cours = { n: 2, lignes: p => (p.eleve === 'Durand' ? [{ num: 1, ok: 2, max: 2, pts: 2 }] : []) };
+  // Durand : note Questions = 20 (2/2) ; un seul livrable noté à 12 ; noteFilEau(20, [12]) = 16.
+  const livrables = { items: livrablesItems, noteDe: (p, id) => (p.eleve === 'Durand' && id === 'ex1' ? 12 : null) };
+  const r = X.exporterTestFinal({ numero: '28', titre: 't', date: '2026-12-20' }, { qs, joueurs, score, cours, livrables });
+  const classement = new TextDecoder().decode(r.fichiers[1].data);
+  assert.ok(classement.includes('Livrables notés'));
+  const detail = r.fichiers.find(f => f.name.includes('Durand'));
+  const texte = new TextDecoder().decode(detail.data);
+  assert.ok(texte.includes('Note cours /20 (au fil de l’eau)'));
+  const m = texte.match(/Note cours \/20 \(au fil de l’eau\)[^<]*<\/t><\/is><\/c>(?:<c[^>]*\/>)*<c[^>]*><v>([\d.]+)<\/v>/);
+  assert.ok(m, 'valeur numérique de la note combinée introuvable : ' + texte.slice(0, 200));
+  assert.strictEqual(Number(m[1]), 16, 'noteFilEau(20, [12]) doit valoir 16');
+});
+
+test('d.livrables : un livrable non noté est exclu du calcul (« en attente »)', () => {
+  const cours = { n: 2, lignes: p => (p.eleve === 'Durand' ? [{ num: 1, ok: 2, max: 2, pts: 2 }] : []) };
+  const livrables = { items: livrablesItems, noteDe: () => null };
+  const r = X.exporterTestFinal({ numero: '28', titre: 't', date: '2026-12-20' }, { qs, joueurs, score, cours, livrables });
+  const detail = r.fichiers.find(f => f.name.includes('Durand'));
+  const texte = new TextDecoder().decode(detail.data);
+  assert.ok(texte.includes('● en attente'));
+  // Sans livrable noté, la note cours reste celle des Questions (20), comme sans livrables déclarés.
+  const m = texte.match(/Note cours \/20 \(au fil de l’eau\)[^<]*<\/t><\/is><\/c>(?:<c[^>]*\/>)*<c[^>]*><v>([\d.]+)<\/v>/);
+  assert.ok(m);
+  assert.strictEqual(Number(m[1]), 20);
+});
+
+test('d.livrables absent : comportement inchangé (pas de colonne « Livrables notés », pas de feuille Livrables)', () => {
+  const cours = { n: 2, lignes: () => [] };
+  const r = X.exporterTestFinal({ numero: '26', titre: 't', date: '2026-12-14' }, { qs, joueurs, score, cours });
+  const classement = new TextDecoder().decode(r.fichiers[1].data);
+  assert.ok(!classement.includes('Livrables notés'));
+  const detail = r.fichiers.find(f => f.name.includes('Durand'));
+  const texte = new TextDecoder().decode(detail.data);
+  assert.ok(!texte.includes('Livrables'));
+});
