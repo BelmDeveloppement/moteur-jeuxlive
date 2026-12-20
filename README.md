@@ -30,3 +30,14 @@ Voir le fichier LICENSE.
 - `equipeAEquilibrer(joueurs, actives)` : à l'inscription, propose l'équipe la moins fournie parmi les actives.
 - `classementEquipes(joueurs, CLASSEMENT, actives)` : score d'équipe = somme des points des joueurs qui la composent (un score par identifiant, règle 8), même mise en forme que `CLASSEMENT.classement` (rang, barre, texte).
 Un jeu en mode individuel ignore simplement ce module. Premier jeu à l'utiliser : jeu 28 (Cybermenaces et risques).
+
+## Livrables individuels (convention « livrables-modèles »)
+`moteur/livrables.js` : modèle à télécharger, fichier à renvoyer, suivi TDC et notes. Logique pure, testée (`tests/livrables.test.js`).
+- `declarer(liste)` : un livrable par page « Livrable » du PowerPoint (exercice, chapitre et item du syllabus, modèle).
+- `telechargement` / `envoyer` : envoi définitif, refusé si nom ou prénom manquent, ou si un fichier est déjà reçu.
+- `tableauSuivi` : une ligne par joueur et par livrable, avec les statuts « ● non téléchargé », « ● téléchargé, non reçu », « ✓ reçu ».
+- `noteLivrable([c1, c2, c3])` : critères notés 0, 2, 3 ou 5, total sur 15 ramené sur 20.
+- `noteFilEau(noteQuestions, notesLivrables)` : moyenne à égalité ; sans livrable noté, la note des Questions seule.
+Le transport des fichiers et le stockage IndexedDB restent dans les écrans (non implémentés ici).
+
+© 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.
