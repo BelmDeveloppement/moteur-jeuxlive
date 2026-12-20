@@ -88,7 +88,33 @@
     return Math.round(((noteQuestions + moyLiv) / 2) * 10) / 10;
   }
 
-  const api = { declarer, telechargement, envoyer, statut, tableauSuivi, noteLivrable, noteFilEau, enteteComplete, STATUT, VALEURS_CRITERE };
+
+  // Découpage d'un fichier encodé (base64) en morceaux compatibles avec le transport :
+  // AC.CH caractères (1 500) pour ntfy (message de 4 Ko au plus), AC.CHW en WebSocket.
+  function decouper(contenu, taille) {
+    const t = taille || (typeof AC !== 'undefined' && AC.CH) || 1500;
+    const out = [];
+    for (let i = 0; i < contenu.length; i += t) out.push(contenu.slice(i, i + t));
+    return out.length ? out : [''];
+  }
+  // Réassemblage : tolère l'ordre quelconque et les doublons (relais et ntfy peuvent rejouer un message).
+  // Renvoie le contenu complet dès que tous les morceaux sont reçus, sinon null.
+  function reassembleur() {
+    const parts = new Map(); let n = null;
+    return {
+      recevoir(o) {
+        if (!o || typeof o.i !== 'number' || typeof o.n !== 'number' || typeof o.d !== 'string') return null;
+        n = o.n;
+        parts.set(o.i, o.d);
+        if (parts.size < n) return null;
+        let s = ''; for (let i = 0; i < n; i++) { if (!parts.has(i)) return null; s += parts.get(i); }
+        return s;
+      },
+      manquants() { if (n == null) return []; const r = []; for (let i = 0; i < n; i++) if (!parts.has(i)) r.push(i); return r; },
+    };
+  }
+
+  const api = { decouper, reassembleur, declarer, telechargement, envoyer, statut, tableauSuivi, noteLivrable, noteFilEau, enteteComplete, STATUT, VALEURS_CRITERE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AC = Object.assign(root.AC || {}, { LIVRABLES: api });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

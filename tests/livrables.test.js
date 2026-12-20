@@ -62,3 +62,30 @@ test('note au fil de l\'eau : sans livrable noté, la note reste celle des Quest
   assert.strictEqual(L.noteFilEau(12, []), 12);
   assert.strictEqual(L.noteFilEau(12, undefined), 12);
 });
+
+test('transport : découpage en morceaux de 1 500 caractères, réassemblage dans le désordre', () => {
+  const contenu = 'A'.repeat(1499) + 'B'.repeat(1501) + 'C'.repeat(1200);     // 4 200 caractères
+  const morceaux = L.decouper(contenu, 1500);
+  assert.strictEqual(morceaux.length, 3);
+  const r = L.reassembleur();
+  const ordre = [2, 0, 1];
+  let fini = null;
+  ordre.forEach(i => { fini = r.recevoir({ n: 3, i, d: morceaux[i] }); });
+  assert.strictEqual(fini, contenu);
+});
+
+test('transport : doublons ignorés, fichier incomplet non assemblé', () => {
+  const r = L.reassembleur();
+  assert.strictEqual(r.recevoir({ n: 2, i: 0, d: 'xx' }), null);
+  assert.strictEqual(r.recevoir({ n: 2, i: 0, d: 'xx' }), null);       // doublon
+  assert.deepStrictEqual(r.manquants(), [1]);
+  assert.strictEqual(r.recevoir({ n: 2, i: 1, d: 'yy' }), 'xxyy');
+});
+
+test('transport : un fichier de 100 Ko est découpé en 1 500 caractères et tient dans un message ntfy (4 Ko)', () => {
+  const base64 = 'Q'.repeat(Math.ceil(100 * 1024 * 4 / 3));                  // 100 Ko encodés en base64
+  const morceaux = L.decouper(base64, 1500);
+  assert.ok(morceaux.every(m => m.length <= 1500));
+  assert.strictEqual(morceaux.join(''), base64);
+  assert.ok(morceaux.length > 90);
+});
