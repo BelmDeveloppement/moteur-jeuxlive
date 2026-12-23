@@ -8,12 +8,12 @@ AC.CH = 1500; AC.CHW = 50000;
 AC.DEFAULT_WS = 'wss://cpro-relay.belmdeveloppement.workers.dev/ps';   // relais Cloudflare (WebSocket, port 443) ; ntfy reste le repli
 AC.Relay = function (base, sid, ws) {
   this.base = (base || AC.DEFAULT_RELAY).replace(/\/+$/, '');
-  this.tH = 'ac' + sid + 'h'; this.tP = 'ac' + sid + 'p'; this.tS = 'ac' + sid + 's';
+  this.tH = 'ac' + sid + 'h'; this.tP = 'ac' + sid + 'p'; this.tS = 'ac' + sid + 's'; this.tA = 'ac' + sid + 'a';   // tA : accusés de réception des livrables (WebSocket)
   this.room = sid;
   const h = AC.hash(); this.wsBase = h.ws === '0' ? '' : (h.ws || (ws === undefined ? AC.DEFAULT_WS : ws));
   this._subs = {}; this._acks = {}; this._seen = new Set(); this._ws = null; this._wsUp = false; this._fails = 0; this._dead = false;
 };
-AC.Relay.prototype.useWs = function (topic) { return !!this.wsBase && (topic === this.tH || topic === this.tP || topic === this.tS); };
+AC.Relay.prototype.useWs = function (topic) { return !!this.wsBase && (topic === this.tH || topic === this.tP || topic === this.tS || topic === this.tA || topic.indexOf('ac' + this.room + 'f') === 0); };   // 'ac<sid>f<fid>' : un sujet par fichier livré (WebSocket)
 AC.Relay.prototype.wsUp = function () { return this._wsUp; };
 AC.Relay.prototype._statusAll = function () { Object.keys(this._subs).forEach(t => this._subs[t].upd && this._subs[t].upd()); };
 AC.Relay.prototype._wsOpen = function () {

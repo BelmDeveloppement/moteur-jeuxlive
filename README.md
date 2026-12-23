@@ -41,3 +41,9 @@ Un jeu en mode individuel ignore simplement ce module. Premier jeu à l'utiliser
 Le transport des fichiers et le stockage IndexedDB restent dans les écrans (non implémentés ici).
 
 © 2026 SAS BELM DEVELOPPEMENT. Tous droits réservés.
+
+## Enveloppe des échanges avec la tour (règles 34, 38 et 42)
+`moteur/enveloppe.js` (à charger après `chiffrement.js`) : les joueurs scellent leurs messages et leurs fichiers avec la clé publique de la tour ; la tour les lit avec sa clé privée, publiée chiffrée avec le code de la tour ; les ordres de la tour (accusé, Nouvelle partie) sont signés.
+- `genererCles` / `verrouiller(code, prive)` : fabrication, hors séance. Le code n'est jamais écrit dans un dépôt.
+- `sceller` / `desceller`, `chiffrer` / `dechiffrerOctets` : joueur vers tour. `signer` / `verifier` : tour vers joueurs.
+- Exige une page en https (Web Crypto). Premier jeu à l'utiliser : jeu 29.
