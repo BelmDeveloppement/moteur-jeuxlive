@@ -259,7 +259,7 @@
   //       cours (facultatif) : { n, lignes(pid) -> [{ num, serie, reponse, bonne, ok, pts }] },
   //       livrables (facultatif, convention « livrables-modèles ») : { items: [{ id, titre }], noteDe(pid, id) -> note /20 ou null },
   //       neutralisees (facultatif) : numéros retirés du calcul, extras (facultatif) : [{ name, data }] fichiers ajoutés au ZIP }
-  // Renvoie { erreur } (clé absente, ou correction incomplète : aucun fichier) ou { nomZip, zip (octets) }.
+  // Renvoie { erreur } (clé absente, ou correction incomplète : aucun fichier) ou { nomZip, zip (octets), fichiers (pour les ranger dans un ZIP plus large) }.
   function paquetTestFinal(o) {
     const refus = exportPossible(o.cle, o.banque);
     if (refus) return { erreur: refus };
@@ -282,7 +282,7 @@
       cours: o.cours ? { n: o.cours.n, lignes: p => o.cours.lignes(p.pid) } : null,
       livrables: o.livrables ? { items: o.livrables.items, noteDe: (p, id) => o.livrables.noteDe(p.pid, id) } : null });
     const zip = zipStore(pack.fichiers.concat(o.extras || []).map(f => ({ name: f.name, data: f.data })));
-    return { nomZip: pack.nomZip, zip };
+    return { nomZip: pack.nomZip, zip, fichiers: pack.fichiers };
   }
 
   const api = { COPIE, crc32, zipStore, colName, xlsxBuild, exporterTestFinal, exporterCours, exportPossible, MSG_CLE, paquetTestFinal };
