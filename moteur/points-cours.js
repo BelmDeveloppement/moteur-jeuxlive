@@ -16,10 +16,10 @@
   function pointsQuestion(c, r) {
     if (!c) return 0;
     if (Array.isArray(c.bs)) {
-      const donnees = Array.isArray(r) ? r.map(i => 'ABCD'[+i]) : [];
+      const donnees = Array.isArray(r) ? r.map(i => 'ABCDEF'[+i]) : [];
       return CLASSEMENT.pointsQuestionMultiple(donnees, c.bs);
     }
-    return c.b && 'ABCD'[+r] === c.b ? 1 : 0;
+    return c.b && 'ABCDEF'[+r] === c.b ? 1 : 0;
   }
   function pointsCours(coursRep, coursCle, pid) {
     let pts = 0;

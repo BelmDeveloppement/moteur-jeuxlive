@@ -51,3 +51,11 @@ test('classement cours : points calculés et classement trié', () => {
   assert.strictEqual(liste.find(j => j.pid === 'p1').pts, 1);
   assert.strictEqual(liste.find(j => j.pid === 'p2').pts, 0);
 });
+
+// Cinq propositions (A à E) : une Question à plusieurs réponses peut avoir E parmi les bonnes (règle 26).
+test('Question à cinq propositions : un point par réponse exacte, E comprise', () => {
+  const PC = require('../moteur/points-cours.js');
+  assert.strictEqual(PC.pointsQuestion({ bs: ['A', 'C', 'E'] }, [0, 2, 4]), 3);
+  assert.strictEqual(PC.pointsQuestion({ bs: ['A', 'C', 'E'] }, [0, 4]), 2);
+  assert.strictEqual(PC.pointsQuestion({ b: 'E' }, 4), 1);
+});

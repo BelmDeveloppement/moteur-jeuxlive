@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   const PC = (typeof module !== 'undefined' && module.exports) ? require('./points-cours.js') : root.AC.POINTS_COURS;
-  const LETTRES = 'ABCD';
+  const LETTRES = 'ABCDEF';
   const cleIdentite = j => [j.nom, j.prenom].map(s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()).join('|');
 
   // questions : [{ num, n (nombre de propositions), multi }]
