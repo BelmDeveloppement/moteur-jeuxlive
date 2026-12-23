@@ -62,3 +62,24 @@ test('note au fil de l\'eau : sans livrable noté, la note reste celle des Quest
   assert.strictEqual(L.noteFilEau(12, []), 12);
   assert.strictEqual(L.noteFilEau(12, undefined), 12);
 });
+
+test('réception : nom de fichier normalisé (nom, prénom, jeu, livrable, date)', () => {
+  const n = L.nomFichierEnvoi({ nom: 'de la Fontaine', prenom: 'Élodie-Marie', jeu: '28', livrable: 'j28-ex1', date: '2026-12-23T10:00:00', nomOriginal: 'Mon Fichier FINAL.DOCX' });
+  assert.strictEqual(n, 'DE-LA-FONTAINE_Elodie-Marie_jeu28_ex1_2026-12-23.docx');
+});
+test('réception : nom ou prénom manquant, pas de nom de fichier', () => {
+  assert.strictEqual(L.nomFichierEnvoi({ nom: 'Dupont', prenom: ' ', jeu: '28', livrable: 'j28-ex1' }), null);
+});
+test('réception : caractères dangereux supprimés, extension inconnue = bin', () => {
+  const n = L.nomFichierEnvoi({ nom: '../Dupont', prenom: 'Léa;rm', jeu: '31', livrable: 'ex 2', date: '2026-01-05T08:00:00', nomOriginal: 'sans-extension' });
+  assert.ok(/^DUPONT_Lea-rm_jeu31_ex-2_2026-01-05\.bin$/.test(n), n);
+});
+test('réception : liste de tous les joueurs avec statut reçu / non reçu et bilan', () => {
+  const s = new Map();
+  L.envoyer(s, 'p1', 'ex2', { nom: 'Dupont', prenom: 'Léa', nomFichier: 'DUPONT_Lea_jeu29_ex2_2026-12-23.docx', contenu: 'x', date: '2026-12-23T10:00:00' });
+  const l = L.suiviReception([{ pid: 'p1', pseudo: 'lea' }, { pid: 'p2', pseudo: 'tom' }], s, liv);
+  assert.deepStrictEqual(l.map(x => x.reception), ['✓ reçu', '✗ non reçu']);
+  assert.strictEqual(l[0].nomFichier, 'DUPONT_Lea_jeu29_ex2_2026-12-23.docx');
+  assert.strictEqual(l[1].nomFichier, '');
+  assert.deepStrictEqual(L.bilanReception(l).map(b => [b.recus, b.attendus]), [[1, 2]]);
+});

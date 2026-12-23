@@ -88,7 +88,52 @@
     return Math.round(((noteQuestions + moyLiv) / 2) * 10) / 10;
   }
 
-  const api = { declarer, telechargement, envoyer, statut, tableauSuivi, noteLivrable, noteFilEau, enteteComplete, STATUT, VALEURS_CRITERE };
+  // ---- Réception des fichiers des joueurs : nom de fichier normalisé et suivi (règle commune aux jeux 28 à 31) ----
+  // Nom imposé : NOM_Prenom_jeuNN_<livrable>_AAAA-MM-JJ.<ext> (lettres sans accent, chiffres, tirets ; jamais d'espace).
+  function nettoyer(s, majuscules) {
+    let r = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return majuscules ? r.toUpperCase() : r;
+  }
+  function dateCourte(date) {
+    const d = date ? new Date(date) : new Date();
+    if (isNaN(d.getTime())) return '0000-00-00';
+    const z = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+  }
+  // o : { nom, prenom, jeu ('28'), livrable (id déclaré), date (ISO), nomOriginal }
+  function nomFichierEnvoi(o) {
+    if (!enteteComplete(o)) return null;
+    const ext = (/\.([A-Za-z0-9]{1,5})$/.exec(String(o.nomOriginal || '')) || [])[1];
+    const code = nettoyer(String(o.livrable || '').replace(/^j\d+-/i, ''), false) || 'livrable';
+    return [nettoyer(o.nom, true), nettoyer(o.prenom, false), 'jeu' + nettoyer(o.jeu, false), code, dateCourte(o.date)].join('_') + '.' + (ext ? ext.toLowerCase() : 'bin');
+  }
+  // Fichier bien reçu ou non, pour chaque joueur inscrit et chaque livrable : liste à afficher et à exporter.
+  const RECEPTION = { RECU: '✓ reçu', NON_RECU: '✗ non reçu' };
+  function suiviReception(joueurs, suivi, livrables) {
+    const lignes = [];
+    for (const j of joueurs) {
+      for (const l of livrables.values()) {
+        const e = (suivi.get(j.pid) || {})[l.id] || {};
+        lignes.push({
+          pid: j.pid, pseudo: j.pseudo || j.n || '', nom: e.nom || j.nom || '', prenom: e.prenom || j.prenom || '',
+          livrable: l.id, exercice: l.exercice, titre: l.titre,
+          reception: e.recu ? RECEPTION.RECU : RECEPTION.NON_RECU, nomFichier: e.recu ? (e.nomFichier || '') : '', date: e.recu ? (e.date || '') : '',
+        });
+      }
+    }
+    return lignes;
+  }
+  function bilanReception(lignes) {
+    const par = new Map();
+    for (const x of lignes) {
+      const b = par.get(x.livrable) || { livrable: x.livrable, exercice: x.exercice, titre: x.titre, recus: 0, attendus: 0 };
+      b.attendus++; if (x.reception === RECEPTION.RECU) b.recus++;
+      par.set(x.livrable, b);
+    }
+    return [...par.values()];
+  }
+
+  const api = { nomFichierEnvoi, suiviReception, bilanReception, RECEPTION, declarer, telechargement, envoyer, statut, tableauSuivi, noteLivrable, noteFilEau, enteteComplete, STATUT, VALEURS_CRITERE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AC = Object.assign(root.AC || {}, { LIVRABLES: api });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
