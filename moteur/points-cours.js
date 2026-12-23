@@ -55,7 +55,7 @@
     return CLASSEMENT.classement(liste);
   }
 
-  const api = { pointsCours, nbQuestionsCours, maxPointsCours, noteFilEau, classementCours };
+  const api = { pointsQuestion, maxQuestion, pointsCours, nbQuestionsCours, maxPointsCours, noteFilEau, classementCours };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AC = Object.assign(root.AC || {}, { POINTS_COURS: api });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

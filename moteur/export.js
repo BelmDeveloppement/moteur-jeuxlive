@@ -195,6 +195,59 @@
     return { nomZip: num + '-' + date + '.zip', fichiers };
   }
 
+  // Export d'une séance sans test final (règle 34) : note « au fil de l'eau » (Questions et livrables), un fichier par étudiant.
+  // cfg : { numero, titre, date (AAAA-MM-JJ), seance, seuil }
+  // d : { joueurs : [{ pid, nom, prenom, pseudo }], cours : { n (points possibles), lignes(p) -> voir SEANCE.lignes }, livrables : comme exporterTestFinal }
+  // Renvoie { nomZip, fichiers }. Sans Question posée, la note vient des livrables ; sans rien de noté, elle est « ● en attente ».
+  function exporterCours(cfg, d) {
+    if (!cfg || !String(cfg.numero || '').trim()) throw new Error('Numéro de jeu manquant');
+    const num = String(cfg.numero).trim(), pre = num + '_', seuil = cfg.seuil == null ? 10 : cfg.seuil, C = d.cours, L = d.livrables || null;
+    const moy = t => t.length ? Math.round(10 * t.reduce((a, b) => a + b, 0) / t.length) / 10 : null;
+    const att = n => n == null ? '● en attente' : n, res = n => n == null ? '● en attente' : n >= seuil ? '✓ Réussi' : '✗ Non réussi';
+    const etu = d.joueurs.map(p => {
+      const c = coursDe(C, p), lg = livrablesDe(L, p), nq = C && C.n ? c.note : null, nl = moy(lg.notes);
+      return { p, c, lg, nq, nl, note: nq == null ? nl : LIVRABLES.noteFilEau(nq, lg.notes) };
+    });
+    const fin = r => r.concat([[], [COPIE]]);
+    const notees = etu.filter(x => x.note != null), ok = notees.filter(x => x.note >= seuil).length;
+    const synth = [['Indicateur', 'Valeur'], ['Jeu', num + ' · ' + cfg.titre], ['Séance', cfg.seance || ''], ['Date de séance', cfg.date],
+      ['Étudiants inscrits', etu.length], ['Points possibles (Questions posées)', C ? C.n : 0],
+      ['Moyenne Questions /20', att(moy(etu.filter(x => x.nq != null).map(x => x.nq)))],
+      ['Moyenne livrables /20', att(moy(etu.filter(x => x.nl != null).map(x => x.nl)))],
+      ['Moyenne au fil de l’eau /20', att(moy(notees.map(x => x.note)))],
+      ['Réussite (≥ ' + seuil + '/20)', notees.length ? '✓ ' + ok + ' réussi(s) / ✗ ' + (notees.length - ok) + ' non réussi(s) sur ' + notees.length : '● en attente'],
+      ['Livrables notés', etu.reduce((a, x) => a + x.lg.notes.length, 0) + ' / ' + etu.reduce((a, x) => a + x.lg.lignes.length, 0)]];
+    const tri = etu.slice().sort((a, b) => (b.note == null ? -1 : b.note) - (a.note == null ? -1 : a.note) || String(a.p.nom).localeCompare(String(b.p.nom), 'fr'));
+    let rang = 0, avant;
+    const cl = [['Rang', 'Pseudo', 'Nom', 'Prénom', 'Points Questions', 'Note Questions /20', 'Note livrables /20', 'Note au fil de l’eau /20', 'Résultat']];
+    tri.forEach((x, i) => { if (x.note !== avant) { rang = i + 1; avant = x.note; } cl.push([x.note == null ? '—' : rang, x.p.pseudo, x.p.nom, x.p.prenom, x.c.j + ' / ' + (C ? C.n : 0), att(x.nq), att(x.nl), att(x.note), res(x.note)]); });
+    const resultat = x => !x.reponse ? '– Sans réponse' : x.ok >= x.max ? '✓ Juste' : x.ok > 0 ? '◐ Partielle (' + x.ok + ' / ' + x.max + ')' : '✗ Faux';
+    const det = [['Nom', 'Prénom', 'Pseudo', 'Question', 'Page', 'Énoncé', 'Réponse donnée', 'Bonne réponse', 'Résultat', 'Points']];
+    etu.forEach(x => x.c.l.forEach(q => det.push([x.p.nom, x.p.prenom, x.p.pseudo, q.num, q.page || '', q.serie || '', q.reponse || '— aucune réponse', q.bonne, resultat(q), q.pts])));
+    const fichiers = [
+      { name: pre + 'Synthese_classe.xlsx', data: xlsxBuild([
+        { name: 'Synthèse', rows: fin(synth), widths: [38, 60], dec: [1], decRows: [6, 7, 8], filter: false },
+        { name: 'Classement', rows: fin(cl), widths: [8, 20, 20, 18, 18, 20, 20, 24, 18], dec: [5, 6, 7], filter: true, last: cl.length }]) },
+      { name: pre + 'Detail_seance.xlsx', data: xlsxBuild([{ name: 'Détail', rows: fin(det), widths: [20, 18, 18, 11, 8, 60, 50, 50, 18, 9], filter: true, last: det.length }]) }];
+    const vus = new Set();
+    etu.forEach(x => {
+      const net = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      let nom = net(x.p.nom).toUpperCase() + '_' + net(x.p.prenom), k = 2; const base = nom;
+      while (vus.has(nom)) nom = base + '_' + k++; vus.add(nom);
+      const q = [['Question', 'Page', 'Énoncé', 'Réponse donnée', 'Bonne réponse', 'Résultat', 'Points', 'Explication']];
+      x.c.l.forEach(l => q.push([l.num, l.page || '', l.serie || '', l.reponse || '— aucune réponse', l.bonne, resultat(l), l.pts, l.expl]));
+      const lv = [['Exercice', 'Titre', 'Statut', 'Note /20']];
+      x.lg.lignes.forEach(l => lv.push([l.id, l.titre || '', l.note == null ? '● en attente' : '✓ noté', l.note == null ? '' : l.note]));
+      const s = [['Indicateur', 'Valeur'], ['Nom', x.p.nom], ['Prénom', x.p.prenom], ['Séance', (cfg.seance || '') + ' · ' + cfg.date], ['Points Questions', x.c.j + ' / ' + (C ? C.n : 0)],
+        ['Note Questions /20', att(x.nq)], ['Note livrables /20', att(x.nl)], ['Note au fil de l’eau /20', att(x.note)], ['Résultat', res(x.note)]];
+      fichiers.push({ name: 'Detail_etudiants/' + pre + 'Detail_' + nom + '.xlsx', data: xlsxBuild([
+        { name: 'Synthèse', rows: fin(s), widths: [30, 40], dec: [1], decRows: [5, 6, 7], filter: false },
+        { name: 'Questions', rows: fin(q), widths: [11, 8, 60, 50, 50, 18, 9, 80], filter: true, last: q.length },
+        { name: 'Livrables', rows: fin(lv), widths: [14, 44, 16, 12], dec: [3], filter: true, last: lv.length }]) });
+    });
+    return { nomZip: num + '-' + cfg.date + '.zip', fichiers };
+  }
+
   // Garde commune (règle 34) : aucun export sans clé de la tour déchiffrée. Renvoie un message, ou null si l'export est possible.
   const MSG_CLE = 'Chargez la clé (code de la tour) avant l’export : aucun fichier créé.';
   function exportPossible(cle, banque) { return cle && banque ? null : MSG_CLE; }
@@ -232,7 +285,7 @@
     return { nomZip: pack.nomZip, zip };
   }
 
-  const api = { COPIE, crc32, zipStore, colName, xlsxBuild, exporterTestFinal, exportPossible, MSG_CLE, paquetTestFinal };
+  const api = { COPIE, crc32, zipStore, colName, xlsxBuild, exporterTestFinal, exporterCours, exportPossible, MSG_CLE, paquetTestFinal };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.JeuxLiveExport = api;
 })(typeof window !== 'undefined' ? window : globalThis);

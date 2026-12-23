@@ -47,3 +47,7 @@ Le transport des fichiers et le stockage IndexedDB restent dans les écrans (non
 - `genererCles` / `verrouiller(code, prive)` : fabrication, hors séance. Le code n'est jamais écrit dans un dépôt.
 - `sceller` / `desceller`, `chiffrer` / `dechiffrerOctets` : joueur vers tour. `signer` / `verifier` : tour vers joueurs.
 - Exige une page en https (Web Crypto). Premier jeu à l'utiliser : jeu 29.
+
+## Questions de cours en direct (règles 8, 23, 26 et 42)
+`moteur/seance-cours.js` (à charger après `classement.js` et `points-cours.js`) : inscriptions sans double comptage (même nom et même prénom), états non posée / ouverte / close, réponses modifiables jusqu'à la clôture, points des seules Questions closes, classement, lignes d'export. Une Question sans réponse n'est jamais close.
+`moteur/export.js`, `exporterCours(cfg, d)` : export d'une séance sans test final (synthèse, classement, détail, un fichier par étudiant). Premier jeu à utiliser les deux : jeu 29.
