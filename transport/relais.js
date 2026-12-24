@@ -35,7 +35,7 @@ AC.Relay.prototype._wsOpen = function () {
     const s = this._subs[m.t]; if (!s) return;
     s.last = m.id;
     let o; try { o = JSON.parse(m.m); } catch (x) { return; }
-    s.cb(o, m.t === this.tS && m.ts ? {time: m.ts / 1000, ws: true} : undefined);   // sujet diapos : horodatage serveur (pour ignorer les diapos d'avant l'ouverture)
+    s.cb(o, (m.t === this.tS || m.t === 'ac' + this.room + 'fentete') && m.ts ? {time: m.ts / 1000, ws: true} : undefined);   // sujets diapos et en-têtes de dépôt : horodatage du serveur
   };
   const end = () => {
     if (closed) return; closed = true; clearInterval(ping);
