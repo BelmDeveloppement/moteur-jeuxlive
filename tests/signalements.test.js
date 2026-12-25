@@ -40,3 +40,9 @@ test('rappel : champ rap sinon énoncé, null sans Question', () => {
   assert.strictEqual(R.questionCourante({ cur: { qid: 'Q5' } }, {}), 'Q5');
   assert.strictEqual(R.questionCourante(null, { lq: 'Q4' }), 'Q4');
 });
+
+test('lignesCsv : un texte commençant par = + - @ n’est jamais une formule', () => {
+  const r = S.signalementJoueur({ id: 'a', n: '=1+1', pid: 'p', qid: '', page: 0, type: 'Autre', txt: '=HYPERLINK("x")', ts: 0 });
+  const l = S.lignesCsv([r], q => q);
+  assert.ok(l.includes("'=1+1")); assert.ok(l.includes("\"'=HYPERLINK(\"\"x\"\")\"")); assert.ok(!/;=/.test(l));
+});

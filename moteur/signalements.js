@@ -41,7 +41,8 @@
 
   // Ligne CSV (séparateur « ; », guillemets doublés), format de la revue exportée.
   function cellule(v) {
-    const s = String(v === undefined || v === null ? '' : v);
+    let s = String(v === undefined || v === null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;                           // jamais lu comme une formule par un tableur
     return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   function lignesCsv(liste, numeroQuestion) {
