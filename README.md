@@ -51,3 +51,7 @@ Le transport des fichiers et le stockage IndexedDB restent dans les écrans (non
 ## Questions de cours en direct (règles 8, 23, 26 et 42)
 `moteur/seance-cours.js` (à charger après `classement.js` et `points-cours.js`) : inscriptions sans double comptage (même nom et même prénom), états non posée / ouverte / close, réponses modifiables jusqu'à la clôture, points des seules Questions closes, classement, lignes d'export. Une Question sans réponse n'est jamais close.
 `moteur/export.js`, `exporterCours(cfg, d)` : export d'une séance sans test final (synthèse, classement, détail, un fichier par étudiant). Premier jeu à utiliser les deux : jeu 29.
+
+## Clôture des envois et bouton « Signaler » (règle 11)
+- `moteur/cloture-livrables.js` : la page de correction d'un exercice (étiquette `ex1:c`) ferme ses envois ; la tour peut rouvrir pour un retardataire. Un fichier parti avant la clôture reste accepté. Un livrable sans page de correction n'est jamais clos.
+- `moteur/signaler.js` : boutons « Signaler » (joueur et tour) et « Revue du backlog (n) » (tour) dans le bandeau du haut. La logique reste dans `signalements.js`. Premier jeu à utiliser les deux : jeu 28.
