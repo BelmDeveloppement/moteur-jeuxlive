@@ -213,21 +213,23 @@
     const synth = [['Indicateur', 'Valeur'], ['Jeu', num + ' · ' + cfg.titre], ['Séance', cfg.seance || ''], ['Date de séance', cfg.date],
       ['Étudiants inscrits', etu.length], ['Points possibles (Questions posées)', C ? C.n : 0],
       ['Moyenne Questions /20', att(moy(etu.filter(x => x.nq != null).map(x => x.nq)))],
-      ['Moyenne livrables /20', att(moy(etu.filter(x => x.nl != null).map(x => x.nl)))],
+      ...(L ? [['Moyenne livrables /20', att(moy(etu.filter(x => x.nl != null).map(x => x.nl)))]] : []),
       ['Moyenne au fil de l’eau /20', att(moy(notees.map(x => x.note)))],
       ['Réussite (≥ ' + seuil + '/20)', notees.length ? '✓ ' + ok + ' réussi(s) / ✗ ' + (notees.length - ok) + ' non réussi(s) sur ' + notees.length : '● en attente'],
-      ['Livrables notés', etu.reduce((a, x) => a + x.lg.notes.length, 0) + ' / ' + etu.reduce((a, x) => a + x.lg.lignes.length, 0)]];
+      ...(L ? [['Livrables notés', etu.reduce((a, x) => a + x.lg.notes.length, 0) + ' / ' + etu.reduce((a, x) => a + x.lg.lignes.length, 0)]] : [])];
+    // Sans livrable déclaré par le jeu, les colonnes, lignes et feuilles « Livrables » sont omises.
+    const sansL = (t, i) => L ? t : t.filter((v, k) => k !== i);
     const tri = etu.slice().sort((a, b) => (b.note == null ? -1 : b.note) - (a.note == null ? -1 : a.note) || String(a.p.nom).localeCompare(String(b.p.nom), 'fr'));
     let rang = 0, avant;
-    const cl = [['Rang', 'Pseudo', 'Nom', 'Prénom', 'Points Questions', 'Note Questions /20', 'Note livrables /20', 'Note au fil de l’eau /20', 'Résultat']];
-    tri.forEach((x, i) => { if (x.note !== avant) { rang = i + 1; avant = x.note; } cl.push([x.note == null ? '—' : rang, x.p.pseudo, x.p.nom, x.p.prenom, x.c.j + ' / ' + (C ? C.n : 0), att(x.nq), att(x.nl), att(x.note), res(x.note)]); });
+    const cl = [sansL(['Rang', 'Pseudo', 'Nom', 'Prénom', 'Points Questions', 'Note Questions /20', 'Note livrables /20', 'Note au fil de l’eau /20', 'Résultat'], 6)];
+    tri.forEach((x, i) => { if (x.note !== avant) { rang = i + 1; avant = x.note; } cl.push(sansL([x.note == null ? '—' : rang, x.p.pseudo, x.p.nom, x.p.prenom, x.c.j + ' / ' + (C ? C.n : 0), att(x.nq), att(x.nl), att(x.note), res(x.note)], 6)); });
     const resultat = x => !x.reponse ? '– Sans réponse' : x.ok >= x.max ? '✓ Juste' : x.ok > 0 ? '◐ Partielle (' + x.ok + ' / ' + x.max + ')' : '✗ Faux';
     const det = [['Nom', 'Prénom', 'Pseudo', 'Question', 'Page', 'Énoncé', 'Réponse donnée', 'Bonne réponse', 'Résultat', 'Points']];
     etu.forEach(x => x.c.l.forEach(q => det.push([x.p.nom, x.p.prenom, x.p.pseudo, q.num, q.page || '', q.serie || '', q.reponse || '— aucune réponse', q.bonne, resultat(q), q.pts])));
     const fichiers = [
       { name: pre + 'Synthese_classe.xlsx', data: xlsxBuild([
-        { name: 'Synthèse', rows: fin(synth), widths: [38, 60], dec: [1], decRows: [6, 7, 8], filter: false },
-        { name: 'Classement', rows: fin(cl), widths: [8, 20, 20, 18, 18, 20, 20, 24, 18], dec: [5, 6, 7], filter: true, last: cl.length }]) },
+        { name: 'Synthèse', rows: fin(synth), widths: [38, 60], dec: [1], decRows: L ? [6, 7, 8] : [6, 7], filter: false },
+        { name: 'Classement', rows: fin(cl), widths: sansL([8, 20, 20, 18, 18, 20, 20, 24, 18], 6), dec: L ? [5, 6, 7] : [5, 6], filter: true, last: cl.length }]) },
       { name: pre + 'Detail_seance.xlsx', data: xlsxBuild([{ name: 'Détail', rows: fin(det), widths: [20, 18, 18, 11, 8, 60, 50, 50, 18, 9], filter: true, last: det.length }]) }];
     const vus = new Set();
     etu.forEach(x => {
@@ -239,11 +241,11 @@
       const lv = [['Exercice', 'Titre', 'Statut', 'Note /20']];
       x.lg.lignes.forEach(l => lv.push([l.id, l.titre || '', l.note == null ? '● en attente' : '✓ noté', l.note == null ? '' : l.note]));
       const s = [['Indicateur', 'Valeur'], ['Nom', x.p.nom], ['Prénom', x.p.prenom], ['Séance', (cfg.seance || '') + ' · ' + cfg.date], ['Points Questions', x.c.j + ' / ' + (C ? C.n : 0)],
-        ['Note Questions /20', att(x.nq)], ['Note livrables /20', att(x.nl)], ['Note au fil de l’eau /20', att(x.note)], ['Résultat', res(x.note)]];
+        ['Note Questions /20', att(x.nq)], ...(L ? [['Note livrables /20', att(x.nl)]] : []), ['Note au fil de l’eau /20', att(x.note)], ['Résultat', res(x.note)]];
       fichiers.push({ name: 'Detail_etudiants/' + pre + 'Detail_' + nom + '.xlsx', data: xlsxBuild([
-        { name: 'Synthèse', rows: fin(s), widths: [30, 40], dec: [1], decRows: [5, 6, 7], filter: false },
+        { name: 'Synthèse', rows: fin(s), widths: [30, 40], dec: [1], decRows: L ? [5, 6, 7] : [5, 6], filter: false },
         { name: 'Questions', rows: fin(q), widths: [11, 8, 60, 50, 50, 18, 9, 80], filter: true, last: q.length },
-        { name: 'Livrables', rows: fin(lv), widths: [14, 44, 16, 12], dec: [3], filter: true, last: lv.length }]) });
+        ...(L ? [{ name: 'Livrables', rows: fin(lv), widths: [14, 44, 16, 12], dec: [3], filter: true, last: lv.length }] : [])]) });
     });
     return { nomZip: num + '-' + cfg.date + '.zip', fichiers };
   }
