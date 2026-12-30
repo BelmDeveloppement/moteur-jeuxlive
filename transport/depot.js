@@ -6,7 +6,7 @@
    Limites du relais (hub.js) : 65 536 caractères par message, 900 000 par sujet, conservation 90 jours après la dernière activité. */
 (function (root) {
   'use strict';
-  const TAILLE = 48000, PAR_SUJET = 15, MAX_OCTETS = 5 * 1024 * 1024, ATTENTE = 15000, ESSAIS = 4;
+  const TAILLE = 48000, PAR_SUJET = 15, MAX_OCTETS = 10 * 1024 * 1024, ATTENTE = 15000, ESSAIS = 4;
   const pause = ms => new Promise(r => setTimeout(r, ms));
   const sujetPartie = (sid, fid, p) => 'ac' + sid + 'f' + fid + 'p' + p + 'k';
   const sujetEntetes = sid => 'ac' + sid + 'fentete';          // ne pas finir par h, s ou k : le relais n'y garderait pas tout
