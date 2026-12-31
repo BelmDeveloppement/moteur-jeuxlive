@@ -111,3 +111,11 @@ test('depaqueter : format publiable compact -> objets {num, theme, niveau, enonc
 test('depaqueter : entrée vide ne plante pas', () => {
   assert.deepStrictEqual(T.depaqueter({ themes: [], q: [] }), []);
 });
+
+test('depaqueter : un test par journée, sans question commune', () => {
+  const pub = { themes: [['T']], seances: { J1: [[1, 2], [5, 5]], J2: [[3, 4]] }, q: [1, 2, 3, 4, 5].map(n => [n, 0, 1, 'q' + n, ['a', 'b', 'c', 'd']]) };
+  const n = s => T.depaqueter(pub, s).map(q => q.num);
+  assert.deepStrictEqual(n('J1'), [1, 2, 5]); assert.deepStrictEqual(n('J2'), [3, 4]);
+  assert.deepStrictEqual(n('AUTRE'), []); assert.deepStrictEqual(n(), [1, 2, 3, 4, 5]);
+  assert.strictEqual(T.depaqueter({ themes: [['T']], q: pub.q }, 'J1').length, 5);
+});

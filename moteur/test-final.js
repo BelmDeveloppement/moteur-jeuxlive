@@ -38,9 +38,12 @@
   // Dépaquette le format publiable compact (produit par les scripts de fabrication de banque) en
   // objets {num, theme, niveau, enonce, propositions} attendus par tirer()/choixEtudiant().
   // pub = { themes: [[label, ...] , ...], q: [[num, indexThème, niveau, enonce, propositions], ...] }
-  function depaqueter(pub) {
+  // seance (facultatif) : un test par journée. pub.seances = { code : [[premier, dernier], ...] } donne les numéros de chaque séance ;
+  // une séance absente de cette table, alors qu'elle existe, ne reçoit aucune question (jamais la banque entière par erreur).
+  function depaqueter(pub, seance) {
     const labels = (pub.themes || []).map(t => t[0]);
-    return (pub.q || []).map(([num, ti, niveau, enonce, propositions]) =>
+    const plages = seance && pub.seances ? pub.seances[seance] || [] : null;
+    return (pub.q || []).filter(q => !plages || plages.some(([a, b]) => q[0] >= a && q[0] <= b)).map(([num, ti, niveau, enonce, propositions]) =>
       ({ num, theme: labels[ti], niveau, enonce, propositions }));
   }
   function tirer(banque, graine, total) {
