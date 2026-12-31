@@ -144,20 +144,20 @@
       { name: pre + '01_synthese.xlsx', data: xlsxBuild([{ name: 'Synthèse', rows: synth, widths: [30, 60], dec: [1], decRows: C ? [5, 6, 10] : [5, 6], filter: false }]) },
       { name: pre + '02_classement.xlsx', data: xlsxBuild([{ name: 'Classement', rows: classement, widths: (C ? [8, 18, 20, 18, 11, 16, 10, 11, 13, 15, 15] : [8, 18, 20, 18, 11, 16, 10, 11, 13]).concat(C && L ? [15] : []), dec: C ? [4, 9] : [4], filter: true, last: 1 + fin.length + enCours.length }]) }];
     fin.concat(enCours.map(p => ({ p, r: null, draft: true }))).forEach((x, k) => {
-      const p = x.p, rows = [['N°', 'Identifiant', 'Thème', 'Page', 'Question', 'Réponse donnée', 'Bonne réponse', 'Résultat']];
+      const p = x.p, avecExpl = d.qs.some(q => q.expl), rows = [['N°', 'Identifiant', 'Thème', 'Page', 'Question', 'Réponse donnée', 'Bonne réponse', 'Résultat'].concat(avecExpl ? ['Explication'] : [])];
       d.qs.forEach((q, qi) => {
         const a = p.rep[qi]; let donnee, res;
         if (a == null) { donnee = '— aucune réponse'; res = '– Sans réponse'; }
         else if (a === 4) { donnee = 'Je ne sais pas'; res = '– Je ne sais pas (0 point)'; }
         else { donnee = (a + 1) + '. ' + q.o[p.perm[qi][a]]; res = p.perm[qi][a] === q.ok ? '✓ Bonne' : '✗ Mauvaise'; }
         if (q.neu) res = '⊘ Neutralisée (non comptée)';
-        rows.push([qi + 1, q.id, q.theme, q.page, q.q, donnee, q.o[q.ok], res]);
+        rows.push([qi + 1, q.id, q.theme, q.page, q.q, donnee, q.o[q.ok], res].concat(avecExpl ? [q.expl || ''] : []));
       });
       rows.push([]);
       rows.push(['Note /20', '', '', '', '', '', '', x.draft ? '● en cours' : Math.round(x.r.note * 10) / 10]);
       rows.push([COPIE]);
       const nom = (p.eleve + '_' + p.prenom).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('eleve' + (k + 1));
-      const feuilles = [{ name: 'Détail', rows, widths: [6, 10, 22, 8, 60, 40, 40, 24], dec: [7], decRows: [rows.length - 2], filter: true, last: 1 + d.qs.length }];
+      const feuilles = [{ name: 'Détail', rows, widths: [6, 10, 22, 8, 60, 40, 40, 24].concat(avecExpl ? [70] : []), dec: [7], decRows: [rows.length - 2], filter: true, last: 1 + d.qs.length }];
       if (C) {
         const c = coursDe(C, p), cr = [['N°', 'Série', 'Réponse donnée', 'Bonne réponse', 'Résultat', 'Points']];
         c.l.forEach(x => cr.push([x.num, x.serie || '', x.reponse || '— aucune réponse', x.bonne || '', (x.max || 1) <= x.ok ? '✓ Juste' : x.ok > 0 ? '◐ Partielle (' + x.ok + ' / ' + x.max + ')' : '✗ Faux', x.pts == null ? '' : x.pts]));
@@ -265,6 +265,7 @@
     if (refus) return { erreur: refus };
     const qs = o.qs.slice().sort((a, b) => a.num - b.num).map(q => ({
       id: String(q.num), theme: q.theme || '', page: '—', q: q.enonce, o: q.propositions, ok: o.cle[String(q.num)][0],
+      expl: typeof o.cle[String(q.num)][1] === 'string' ? o.cle[String(q.num)][1] : '',       // explication du corrigé (convention des exports)
       neu: (o.neutralisees || []).map(Number).includes(Number(q.num)) }));
     const manquantes = [], joueurs = [];
     for (const j of o.joueurs) {

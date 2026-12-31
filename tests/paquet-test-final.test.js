@@ -79,3 +79,14 @@ test('cours : une Question à plusieurs réponses rapporte un point par réponse
   const pack = X.exporterTestFinal({ numero: '22', titre: 'T', date: '2026-12-15', seuil: 10 }, { qs: [], joueurs: [], score: () => null, cours });
   assert.strictEqual(pack.nomZip, '22-2026-12-15.zip');
 });
+
+test('détail du test final : colonne Explication quand la clé porte le texte du corrigé', () => {
+  const EXP = require('../moteur/export.js'), dec = f => new TextDecoder().decode(f.data);
+  const base = { numero: '99', titre: 'T', date: '2026-12-31', seuil: 10, banque: [{ num: 1 }], qs: [{ num: 1, enonce: 'Q', propositions: ['a', 'b', 'c', 'd'], theme: 'X' }],
+    joueurs: [{ pid: 'p', n: 'P', nom: 'N', prenom: 'E', statut: 'terminé', rep: { 1: 0 } }],
+    tirageDe: () => [{ num: 1, perm: [0, 1, 2, 3] }], corriger: () => ({ score: { note: 0.4, b: 1, m: 0, s: 0 } }) };
+  const lire = cle => { const k = EXP.paquetTestFinal({ ...base, cle }); assert.ok(!k.erreur, k.erreur); return dec(k.fichiers.find(f => /03_detail/.test(f.name))); };
+  const avec = lire({ 1: [0, 'Parce que a.', 'source', 'facile'] });
+  assert.ok(avec.includes('Explication') && avec.includes('Parce que a.'));
+  assert.ok(!lire({ 1: [0] }).includes('Explication'));
+});
